@@ -972,7 +972,7 @@
 
         case "#/mcp":
           if (ws) { try { ws.close(); } catch {} ws = null; }
-          mcpUrlDisplay.textContent = state.mcpUrl || `https://${state.host}/mcp?token=${state.token}`;
+          mcpUrlDisplay.textContent = state.mcpUrl || `https://${state.host}/mcp`;
           mcpCopiedMsg.textContent = "";
           viewMcp.classList.add("active");
           break;
@@ -1070,7 +1070,7 @@
           targetHost = DEFAULT_NGROK_HOST;
         }
         state.host = targetHost.replace(/^https?:\/\//, "").replace(/\/$/, "");
-        state.mcpUrl = data.mcpUrl || `https://${state.host}/mcp?token=${state.token}`;
+        state.mcpUrl = data.mcpUrl || `https://${state.host}/mcp`;
 
         sessionStorage.setItem("cmc_email", state.email);
         sessionStorage.setItem("cmc_token", state.token);

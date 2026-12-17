@@ -138,12 +138,12 @@ export default async (req, res) => {
   const token = process.env.CMC_TOKEN || process.env.ACCESS_TOKEN || process.env.MCP_TOKEN;
   const cleanHost = String(host || "satisfy-endurance-mooned.ngrok-free.dev").replace(/^https?:\/\//, "").replace(/\/$/, "");
   const effectiveToken = token || password;
-  const mcpUrl = `https://${cleanHost}/mcp?token=${effectiveToken}`;
+  const mcpUrl = `https://${cleanHost}/mcp`;
 
   res.status(200).json({
     ok: true,
     host: cleanHost,
-    token: effectiveToken,
+    oauth: true,
     mcpUrl,
     url: mcpUrl,
   });

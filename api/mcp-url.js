@@ -136,13 +136,13 @@ export default async (req, res) => {
     (req.headers.host && !req.headers.host.includes("vercel.app") ? req.headers.host : "satisfy-endurance-mooned.ngrok-free.dev");
   const accessToken = process.env.ACCESS_TOKEN || process.env.MCP_TOKEN || process.env.CMC_TOKEN || password;
   const cleanHost = String(host || "satisfy-endurance-mooned.ngrok-free.dev").replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const mcpUrl = `https://${cleanHost}/mcp?token=${accessToken}`;
+  const mcpUrl = `https://${cleanHost}/mcp`;
 
   res.status(200).json({
     ok: true,
     url: mcpUrl,
     mcpUrl: mcpUrl,
     host: cleanHost,
-    token: accessToken,
+    oauth: true,
   });
 };

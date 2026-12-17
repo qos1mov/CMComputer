@@ -20,6 +20,9 @@ import { listPending, getPending, setPendingStatus, removePending } from "./pend
 import { runCommand } from "./run_command.js";
 import { touchActivity, getSessionInfo, getIdleTimeoutMs, readSession } from "./session.js";
 import { setupShellWebSocket } from "./shell.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
+import { createCmcMcpServer } from "./mcp-server.js";
+import { handleOAuthRoute, verifyBearerAccessToken, sendUnauthorized } from "./oauth.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = join(__dirname, "..", "index.html");
@@ -430,6 +433,58 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
+  // OAuth 2.1 + PKCE routes
+  if (
+    path === "/.well-known/oauth-protected-resource" ||
+    path === "/.well-known/oauth-authorization-server" ||
+    path.startsWith("/api/oauth/") ||
+    path === "/oauth/authorize"
+  ) {
+    const rawBody = method === "POST" ? await readBody(req) : "";
+    const handled = await handleOAuthRoute(req, res, path, url, rawBody);
+    if (handled) return;
+  }
+
+  // Streamable HTTP MCP endpoint (100% OAuth 2.1 + PKCE Bearer token only; legacy ?token= rejected)
+  if (path === "/mcp") {
+    const auth = await verifyBearerAccessToken(req);
+    if (!auth) {
+      sendUnauthorized(res, req, "invalid_token", "Valid OAuth 2.1 Bearer access token required");
+      return;
+    }
+    if (method !== "POST") {
+      res.writeHead(405, { "Content-Type": "application/json; charset=utf-8", "Allow": "POST" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed" }, id: null }));
+      return;
+    }
+    const rawBody = await readBody(req);
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === "string") headers.set(k, v);
+      else if (Array.isArray(v)) headers.set(k, v.join(", "));
+    }
+    const webReq = new Request(url.toString(), {
+      method: "POST",
+      headers,
+      body: rawBody,
+    });
+    const server = createCmcMcpServer();
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
+    await server.connect(transport);
+    const webRes = await transport.handleRequest(webReq);
+    const resHeaders: Record<string, string> = {};
+    webRes.headers.forEach((v, k) => { resHeaders[k] = v; });
+    res.writeHead(webRes.status, resHeaders);
+    const text = await webRes.text();
+    res.end(text);
+    void transport.close();
+    void server.close();
+    return;
+  }
+
   if (method === "GET" && path === "/favicon.ico") {
     try {
       const ico = await readFile(join(__dirname, "..", "favicon.ico"));
@@ -507,15 +562,15 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
 
     const hostHeader = req.headers.host || `localhost:${PORT}`;
     const cleanHost = String(process.env.CMC_WS_HOST || hostHeader).replace(/^https?:\/\//, "").replace(/\/$/, "");
-    const accessToken = process.env.ACCESS_TOKEN || process.env.MCP_TOKEN || sessionToken;
-    const mcpUrl = `https://${cleanHost}/mcp?token=${accessToken}`;
+    const proto = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(cleanHost) ? "http" : "https";
+    const mcpUrl = `${proto}://${cleanHost}/mcp`;
 
     json(res, 200, {
       ok: true,
       url: mcpUrl,
       mcpUrl: mcpUrl,
       host: cleanHost,
-      token: sessionToken,
+      oauth: true,
     });
     return;
   }
