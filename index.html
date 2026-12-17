@@ -786,7 +786,7 @@
         <p class="subtitle">Claude AI ga quyidagi manzilni Custom Connector sifatida qo'shing:</p>
 
         <label>Maxsus Connector URL</label>
-        <div class="url-box" id="mcp-url-display">Yuklanmoqda...</div>
+        <div class="url-box" id="mcp-url-display">https://cmcomputer.vercel.app/mcp</div>
 
         <div id="mcp-copied-msg" style="color:var(--green);font-size:12px;margin-top:6px;min-height:16px;font-family:var(--mono)"></div>
 
@@ -895,7 +895,7 @@
       email: sessionStorage.getItem("cmc_email") || "",
       token: sessionStorage.getItem("cmc_token") || "",
       host: sessionStorage.getItem("cmc_host") || DEFAULT_NGROK_HOST,
-      mcpUrl: sessionStorage.getItem("cmc_mcp_url") || "",
+      mcpUrl: sessionStorage.getItem("cmc_mcp_url") || `${window.location.origin}/mcp`,
     };
 
     // DOM Elements
@@ -1096,7 +1096,7 @@
       sessionStorage.clear();
       state.email = "";
       state.token = "";
-      state.mcpUrl = "";
+      state.mcpUrl = `${window.location.origin}/mcp`;
       navigateTo("#/login");
     });
 

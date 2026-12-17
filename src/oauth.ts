@@ -126,6 +126,45 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+function matchesRedirectUri(registeredUri: string, requestedUri: string): boolean {
+  if (!registeredUri || !requestedUri) return false;
+  if (registeredUri === requestedUri) return true;
+  try {
+    const a = new URL(registeredUri);
+    const b = new URL(requestedUri);
+    const isLoopback = (h: string) => h === "localhost" || h === "127.0.0.1" || h === "[::1]";
+    if (a.protocol === "http:" && b.protocol === "http:" && isLoopback(a.hostname) && isLoopback(b.hostname)) {
+      return a.pathname === b.pathname && a.search === b.search;
+    }
+  } catch {}
+  return false;
+}
+
+async function resolveOAuthClient(clientId: string, redirectUri = ""): Promise<Record<string, unknown> | null> {
+  if (!clientId || typeof clientId !== "string") return null;
+  if (clientId.startsWith("cmc_cid_")) {
+    const client = await verifyPayload(clientId.slice("cmc_cid_".length));
+    if (!client || client.typ !== "client") return null;
+    if (redirectUri && (!Array.isArray(client.uris) || !client.uris.some((u: unknown) => matchesRedirectUri(String(u), redirectUri)))) {
+      return null;
+    }
+    return client;
+  }
+  if (redirectUri && !isValidRedirectUri(redirectUri)) return null;
+  let name = "MCP Client";
+  if (/^https:\/\//i.test(clientId)) {
+    try { name = new URL(clientId).hostname || name; } catch {}
+  } else {
+    name = clientId.slice(0, 80);
+  }
+  return {
+    typ: "client",
+    name,
+    uris: redirectUri ? [redirectUri] : [],
+    am: "none",
+  };
+}
+
 function isValidRedirectUri(uri: string): boolean {
   try {
     const u = new URL(uri);
@@ -328,13 +367,8 @@ export async function handleOAuthRoute(
       res.end("OAuth 2.1 requires response_type=code and PKCE S256 code_challenge");
       return true;
     }
-    if (!clientId.startsWith("cmc_cid_")) {
-      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Invalid client_id");
-      return true;
-    }
-    const client = await verifyPayload(clientId.slice("cmc_cid_".length));
-    if (!client || client.typ !== "client" || !Array.isArray(client.uris) || !client.uris.includes(redirectUri)) {
+    const client = await resolveOAuthClient(clientId, redirectUri);
+    if (!client) {
       res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
       res.end("Invalid client_id or redirect_uri");
       return true;
@@ -419,12 +453,12 @@ document.getElementById("f").addEventListener("submit", async (e) => {
     const email = String(b.email ?? "");
     const password = String(b.password ?? "");
 
-    if (!clientId.startsWith("cmc_cid_") || !redirectUri || codeChallengeMethod !== "S256" || !codeChallenge) {
+    if (!clientId || !redirectUri || codeChallengeMethod !== "S256" || !codeChallenge) {
       sendJson(res, 400, { error: "invalid_request", error_description: "Missing PKCE OAuth parameters" });
       return true;
     }
-    const client = await verifyPayload(clientId.slice("cmc_cid_".length));
-    if (!client || client.typ !== "client" || !Array.isArray(client.uris) || !client.uris.includes(redirectUri)) {
+    const client = await resolveOAuthClient(clientId, redirectUri);
+    if (!client) {
       sendJson(res, 400, { error: "invalid_client" });
       return true;
     }
@@ -479,7 +513,7 @@ document.getElementById("f").addEventListener("submit", async (e) => {
         sendJson(res, 400, { error: "invalid_grant", error_description: "Authorization code already used" });
         return true;
       }
-      if (payload.cid !== clientId || payload.uri !== redirectUri) {
+      if (payload.cid !== clientId || !matchesRedirectUri(String(payload.uri || ""), redirectUri)) {
         sendJson(res, 400, { error: "invalid_grant", error_description: "Client or redirect_uri mismatch" });
         return true;
       }

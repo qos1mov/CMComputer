@@ -85,6 +85,45 @@ function getOrigin(req) {
   return `${proto}://${host}`;
 }
 
+function matchesRedirectUri(registeredUri, requestedUri) {
+  if (!registeredUri || !requestedUri) return false;
+  if (registeredUri === requestedUri) return true;
+  try {
+    const a = new URL(registeredUri);
+    const b = new URL(requestedUri);
+    const isLoopback = (h) => h === "localhost" || h === "127.0.0.1" || h === "[::1]";
+    if (a.protocol === "http:" && b.protocol === "http:" && isLoopback(a.hostname) && isLoopback(b.hostname)) {
+      return a.pathname === b.pathname && a.search === b.search;
+    }
+  } catch {}
+  return false;
+}
+
+function resolveOAuthClient(clientId, redirectUri = "") {
+  if (!clientId || typeof clientId !== "string") return null;
+  if (clientId.startsWith("cmc_cid_")) {
+    const client = verifyPayload(clientId.slice("cmc_cid_".length));
+    if (!client || client.typ !== "client") return null;
+    if (redirectUri && (!Array.isArray(client.uris) || !client.uris.some((u) => matchesRedirectUri(String(u), redirectUri)))) {
+      return null;
+    }
+    return client;
+  }
+  if (redirectUri && !isValidRedirectUri(redirectUri)) return null;
+  let name = "MCP Client";
+  if (/^https:\/\//i.test(clientId)) {
+    try { name = new URL(clientId).hostname || name; } catch {}
+  } else {
+    name = clientId.slice(0, 80);
+  }
+  return {
+    typ: "client",
+    name,
+    uris: redirectUri ? [redirectUri] : [],
+    am: "none",
+  };
+}
+
 function isValidRedirectUri(uri) {
   try {
     const u = new URL(uri);
@@ -271,12 +310,12 @@ export default async function handler(req, res) {
     const state = u.searchParams.get("state") || "";
     const scope = u.searchParams.get("scope") || "mcp";
 
-    if (responseType !== "code" || codeChallengeMethod !== "S256" || !codeChallenge || !clientId.startsWith("cmc_cid_")) {
+    if (responseType !== "code" || codeChallengeMethod !== "S256" || !codeChallenge || !clientId) {
       res.status(400).send("Invalid OAuth 2.1 PKCE request");
       return;
     }
-    const client = verifyPayload(clientId.slice("cmc_cid_".length));
-    if (!client || client.typ !== "client" || !Array.isArray(client.uris) || !client.uris.includes(redirectUri)) {
+    const client = resolveOAuthClient(clientId, redirectUri);
+    if (!client) {
       res.status(400).send("Invalid client_id or redirect_uri");
       return;
     }
@@ -294,11 +333,11 @@ export default async function handler(req, res) {
     const codeChallengeMethod = String(b.codeChallengeMethod ?? b.code_challenge_method ?? "");
     const state = String(b.state ?? "");
     const scope = String(b.scope ?? "mcp");
-    if (!clientId.startsWith("cmc_cid_") || !redirectUri || codeChallengeMethod !== "S256" || !codeChallenge) {
+    if (!clientId || !redirectUri || codeChallengeMethod !== "S256" || !codeChallenge) {
       return res.status(400).json({ error: "invalid_request" });
     }
-    const client = verifyPayload(clientId.slice("cmc_cid_".length));
-    if (!client || client.typ !== "client" || !Array.isArray(client.uris) || !client.uris.includes(redirectUri)) {
+    const client = resolveOAuthClient(clientId, redirectUri);
+    if (!client) {
       return res.status(400).json({ error: "invalid_client" });
     }
     if (!verifyAdmin(b.email, b.password)) {
@@ -336,7 +375,7 @@ export default async function handler(req, res) {
       if (!payload || payload.typ !== "code" || payload.exp <= Date.now()) {
         return res.status(400).json({ error: "invalid_grant" });
       }
-      if (usedCodeJtis.has(payload.jti) || payload.cid !== clientId || payload.uri !== redirectUri || !verifyPkceS256(codeVerifier, payload.cc)) {
+      if (usedCodeJtis.has(payload.jti) || payload.cid !== clientId || !matchesRedirectUri(payload.uri, redirectUri) || !verifyPkceS256(codeVerifier, payload.cc)) {
         return res.status(400).json({ error: "invalid_grant" });
       }
       usedCodeJtis.set(payload.jti, payload.exp);
