@@ -309,7 +309,7 @@ export async function handleOAuthRoute(
       response_types_supported: ["code"],
       response_modes_supported: ["query"],
       grant_types_supported: ["authorization_code", "refresh_token"],
-      token_endpoint_auth_methods_supported: ["none", "client_secret_post"],
+      token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
       code_challenge_methods_supported: ["S256"],
       client_id_metadata_document_supported: false,
     });
@@ -328,8 +328,8 @@ export async function handleOAuthRoute(
     let fallbackHost = "";
     try { fallbackHost = new URL(redirectUris[0]).hostname; } catch {}
     const clientName = (rawName || (fallbackHost ? `MCP Client (${fallbackHost})` : "MCP Client")).slice(0, 120);
-    const authMethod = b.token_endpoint_auth_method === "client_secret_post" ? "client_secret_post" : "none";
-    const clientSecret = authMethod === "client_secret_post" ? `cmc_cs_${randomBytes(24).toString("hex")}` : undefined;
+    const authMethod = (b.token_endpoint_auth_method === "client_secret_post" || b.token_endpoint_auth_method === "client_secret_basic") ? b.token_endpoint_auth_method : "none";
+    const clientSecret = authMethod !== "none" ? `cmc_cs_${randomBytes(24).toString("hex")}` : undefined;
     const cidToken = await signPayload({
       typ: "client",
       name: clientName,
@@ -492,10 +492,25 @@ document.getElementById("f").addEventListener("submit", async (e) => {
     const p = parseBody(rawBody);
     const grantType = String(p.grant_type || "");
 
+    const parseBasic = (): { clientId: string; clientSecret: string } => {
+      const auth = String(req.headers["authorization"] || "");
+      if (!auth.toLowerCase().startsWith("basic ")) return { clientId: "", clientSecret: "" };
+      try {
+        const decoded = Buffer.from(auth.slice(6).trim(), "base64").toString("utf8");
+        const idx = decoded.indexOf(":");
+        const dec = (s: string) => { try { return decodeURIComponent(s.replace(/\+/g, " ")); } catch { return s; } };
+        if (idx === -1) return { clientId: dec(decoded), clientSecret: "" };
+        return { clientId: dec(decoded.slice(0, idx)), clientSecret: dec(decoded.slice(idx + 1)) };
+      } catch {
+        return { clientId: "", clientSecret: "" };
+      }
+    };
+    const basic = parseBasic();
+
     if (grantType === "authorization_code") {
       const code = String(p.code || "");
       const redirectUri = String(p.redirect_uri || "");
-      const clientId = String(p.client_id || "");
+      const clientId = String(basic.clientId || p.client_id || "");
       const codeVerifier = String(p.code_verifier || "");
 
       if (!code.startsWith("cmc_code_") || !redirectUri || !clientId || !codeVerifier) {
@@ -540,7 +555,7 @@ document.getElementById("f").addEventListener("submit", async (e) => {
 
     if (grantType === "refresh_token") {
       const rt = String(p.refresh_token || "");
-      const clientId = String(p.client_id || "");
+      const clientId = String(basic.clientId || p.client_id || "");
       if (!rt.startsWith("cmc_rt_")) {
         sendJson(res, 400, { error: "invalid_request", error_description: "Missing or invalid refresh_token" });
         return true;

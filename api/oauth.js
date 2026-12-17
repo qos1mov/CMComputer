@@ -241,16 +241,24 @@ async function parseBody(req) {
   return {};
 }
 
+function safeDecodeFormComp(s) {
+  try {
+    return decodeURIComponent(String(s).replace(/\+/g, " "));
+  } catch {
+    return String(s);
+  }
+}
+
 function parseBasicAuth(req) {
   const auth = String(req.headers["authorization"] || "");
   if (!auth.toLowerCase().startsWith("basic ")) return { clientId: "", clientSecret: "" };
   try {
     const decoded = Buffer.from(auth.slice(6).trim(), "base64").toString("utf8");
     const idx = decoded.indexOf(":");
-    if (idx === -1) return { clientId: decodeURIComponent(decoded), clientSecret: "" };
+    if (idx === -1) return { clientId: safeDecodeFormComp(decoded), clientSecret: "" };
     return {
-      clientId: decodeURIComponent(decoded.slice(0, idx)),
-      clientSecret: decodeURIComponent(decoded.slice(idx + 1)),
+      clientId: safeDecodeFormComp(decoded.slice(0, idx)),
+      clientSecret: safeDecodeFormComp(decoded.slice(idx + 1)),
     };
   } catch {
     return { clientId: "", clientSecret: "" };
@@ -293,7 +301,7 @@ export default async function handler(req, res) {
       response_types_supported: ["code"],
       response_modes_supported: ["query"],
       grant_types_supported: ["authorization_code", "refresh_token"],
-      token_endpoint_auth_methods_supported: ["none", "client_secret_post"],
+      token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
       code_challenge_methods_supported: ["S256"],
       client_id_metadata_document_supported: false,
     });
@@ -311,8 +319,8 @@ export default async function handler(req, res) {
     let fallbackHost = "";
     try { fallbackHost = new URL(redirectUris[0]).hostname; } catch {}
     const clientName = (rawName || (fallbackHost ? `MCP Client (${fallbackHost})` : "MCP Client")).slice(0, 120);
-    const authMethod = b.token_endpoint_auth_method === "client_secret_post" ? "client_secret_post" : "none";
-    const clientSecret = authMethod === "client_secret_post" ? `cmc_cs_${crypto.randomBytes(24).toString("hex")}` : undefined;
+    const authMethod = (b.token_endpoint_auth_method === "client_secret_post" || b.token_endpoint_auth_method === "client_secret_basic") ? b.token_endpoint_auth_method : "none";
+    const clientSecret = authMethod !== "none" ? `cmc_cs_${crypto.randomBytes(24).toString("hex")}` : undefined;
     const clientId = `cmc_cid_${signPayload({
       typ: "client",
       name: clientName,
@@ -418,11 +426,14 @@ export default async function handler(req, res) {
     }
     if (grantType === "refresh_token") {
       const rt = String(p.refresh_token || "");
+      const basic = parseBasicAuth(req);
+      const reqClientId = String(basic.clientId || p.client_id || "");
       if (!rt.startsWith("cmc_rt_")) return res.status(400).json({ error: "invalid_request" });
       const rtHash = sha256Hex(rt);
       if (revokedTokens.has(rtHash)) return res.status(400).json({ error: "invalid_grant" });
       const payload = verifyPayload(rt.slice("cmc_rt_".length));
       if (!payload || payload.typ !== "refresh" || payload.exp <= Date.now()) return res.status(400).json({ error: "invalid_grant" });
+      if (reqClientId && payload.cid && reqClientId !== payload.cid) return res.status(400).json({ error: "invalid_grant" });
       revokedTokens.set(rtHash, payload.exp);
       const accessToken = `cmc_at_${signPayload({ typ: "access", cid: payload.cid, sub: payload.sub, scope: payload.scope || "mcp", exp: Date.now() + ACCESS_TTL_MS })}`;
       const refreshToken = `cmc_rt_${signPayload({ typ: "refresh", jti: crypto.randomBytes(16).toString("hex"), cid: payload.cid, sub: payload.sub, scope: payload.scope || "mcp", exp: Date.now() + REFRESH_TTL_MS })}`;

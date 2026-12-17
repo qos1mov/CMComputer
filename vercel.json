@@ -7,6 +7,7 @@
     { "source": "/oauth/authorize", "destination": "/api/oauth?action=authorize" },
     { "source": "/api/oauth/authorize-approve", "destination": "/api/oauth?action=authorize-approve" },
     { "source": "/api/oauth/token", "destination": "/api/oauth?action=token" },
-    { "source": "/api/oauth/revoke", "destination": "/api/oauth?action=revoke" }
+    { "source": "/api/oauth/revoke", "destination": "/api/oauth?action=revoke" },
+    { "source": "/mcp", "destination": "/api/mcp" }
   ]
 }

@@ -690,9 +690,9 @@
             <span>Server manzili sozlamalari</span>
           </button>
           <div class="host-settings-panel" id="host-settings-panel">
-            <label for="custom-host">Kompyuter Host (Ngrok / IP)</label>
+            <label for="custom-host">Server Host (Domeningiz)</label>
             <div class="input-wrap">
-              <input id="custom-host" type="text" placeholder="satisfy-endurance-mooned.ngrok-free.dev" style="padding-left:14px" />
+              <input id="custom-host" type="text" placeholder="cmcomputer.vercel.app" style="padding-left:14px" />
             </div>
           </div>
         </div>
@@ -888,13 +888,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-webgl@0.18.0/lib/addon-webgl.min.js"></script>
 
   <script>
-    const DEFAULT_NGROK_HOST = "satisfy-endurance-mooned.ngrok-free.dev";
+    const DEFAULT_PUBLIC_HOST = window.location.host || "cmcomputer.vercel.app";
 
     // Application State
     const state = {
       email: sessionStorage.getItem("cmc_email") || "",
       token: sessionStorage.getItem("cmc_token") || "",
-      host: sessionStorage.getItem("cmc_host") || DEFAULT_NGROK_HOST,
+      host: sessionStorage.getItem("cmc_host") || DEFAULT_PUBLIC_HOST,
       mcpUrl: sessionStorage.getItem("cmc_mcp_url") || `${window.location.origin}/mcp`,
     };
 
@@ -1067,7 +1067,7 @@
         
         let targetHost = customHost || data.host;
         if (!targetHost || targetHost.includes("vercel.app")) {
-          targetHost = DEFAULT_NGROK_HOST;
+          targetHost = DEFAULT_PUBLIC_HOST;
         }
         state.host = targetHost.replace(/^https?:\/\//, "").replace(/\/$/, "");
         state.mcpUrl = data.mcpUrl || `https://${state.host}/mcp`;
@@ -1237,9 +1237,9 @@
       const isHttps = location.protocol === "https:";
       const wsProto = isHttps ? "wss:" : "ws:";
       
-      let targetHost = state.host || DEFAULT_NGROK_HOST;
+      let targetHost = state.host || DEFAULT_PUBLIC_HOST;
       if (targetHost.includes("vercel.app")) {
-        targetHost = DEFAULT_NGROK_HOST;
+        targetHost = DEFAULT_PUBLIC_HOST;
       }
       shellHostLabel.textContent = targetHost;
 

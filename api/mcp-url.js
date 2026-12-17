@@ -130,13 +130,10 @@ export default async (req, res) => {
     }
   }
 
-  const host =
-    process.env.CMC_WS_HOST ||
-    process.env.NGROK_DOMAIN ||
-    (req.headers.host && !req.headers.host.includes("vercel.app") ? req.headers.host : "satisfy-endurance-mooned.ngrok-free.dev");
-  const accessToken = process.env.ACCESS_TOKEN || process.env.MCP_TOKEN || process.env.CMC_TOKEN || password;
-  const cleanHost = String(host || "satisfy-endurance-mooned.ngrok-free.dev").replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const mcpUrl = `https://${cleanHost}/mcp`;
+  const rawHost = req.headers["x-forwarded-host"] || req.headers.host || process.env.CMC_PUBLIC_HOST || "cmcomputer.vercel.app";
+  const cleanHost = String(rawHost).split(",")[0].trim().replace(/^https?:\/\//, "").replace(/\/$/, "") || "cmcomputer.vercel.app";
+  const proto = String(req.headers["x-forwarded-proto"] || (cleanHost.startsWith("localhost") || cleanHost.startsWith("127.0.0.1") ? "http" : "https")).split(",")[0].trim();
+  const mcpUrl = `${proto}://${cleanHost}/mcp`;
 
   res.status(200).json({
     ok: true,
