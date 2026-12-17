@@ -215,14 +215,46 @@ function escHtml(s) {
     .replace(/'/g, "&#39;");
 }
 
-function parseBody(req) {
+async function parseBody(req) {
   const b = req.body;
   if (b && typeof b === "object" && !Buffer.isBuffer(b)) return b;
+  let text = "";
   if (typeof b === "string") {
-    try { return JSON.parse(b); } catch {}
-    if (b.includes("=")) return Object.fromEntries(new URLSearchParams(b).entries());
+    text = b;
+  } else if (Buffer.isBuffer(b)) {
+    text = b.toString("utf8");
+  } else {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    text = Buffer.concat(chunks).toString("utf8");
   }
+  if (!text.trim()) return {};
+  const ct = String(req.headers["content-type"] || "").toLowerCase();
+  if (ct.includes("application/x-www-form-urlencoded")) {
+    return Object.fromEntries(new URLSearchParams(text).entries());
+  }
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === "object") return parsed;
+  } catch {}
+  if (text.includes("=")) return Object.fromEntries(new URLSearchParams(text).entries());
   return {};
+}
+
+function parseBasicAuth(req) {
+  const auth = String(req.headers["authorization"] || "");
+  if (!auth.toLowerCase().startsWith("basic ")) return { clientId: "", clientSecret: "" };
+  try {
+    const decoded = Buffer.from(auth.slice(6).trim(), "base64").toString("utf8");
+    const idx = decoded.indexOf(":");
+    if (idx === -1) return { clientId: decodeURIComponent(decoded), clientSecret: "" };
+    return {
+      clientId: decodeURIComponent(decoded.slice(0, idx)),
+      clientSecret: decodeURIComponent(decoded.slice(idx + 1)),
+    };
+  } catch {
+    return { clientId: "", clientSecret: "" };
+  }
 }
 
 export default async function handler(req, res) {
@@ -270,7 +302,7 @@ export default async function handler(req, res) {
 
   if (action === "register") {
     if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
-    const b = parseBody(req);
+    const b = await parseBody(req);
     const redirectUris = Array.isArray(b.redirect_uris) ? b.redirect_uris.map(String) : [];
     if (redirectUris.length === 0 || !redirectUris.every(isValidRedirectUri)) {
       return res.status(400).json({ error: "invalid_redirect_uri" });
@@ -326,7 +358,7 @@ export default async function handler(req, res) {
 
   if (action === "authorize-approve") {
     if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
-    const b = parseBody(req);
+    const b = await parseBody(req);
     const clientId = String(b.clientId ?? b.client_id ?? "");
     const redirectUri = String(b.redirectUri ?? b.redirect_uri ?? "");
     const codeChallenge = String(b.codeChallenge ?? b.code_challenge ?? "");
@@ -361,12 +393,13 @@ export default async function handler(req, res) {
 
   if (action === "token") {
     if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
-    const p = parseBody(req);
+    const p = await parseBody(req);
     const grantType = String(p.grant_type || "");
     if (grantType === "authorization_code") {
       const code = String(p.code || "");
       const redirectUri = String(p.redirect_uri || "");
-      const clientId = String(p.client_id || "");
+      const basic = parseBasicAuth(req);
+      const clientId = String(basic.clientId || p.client_id || "");
       const codeVerifier = String(p.code_verifier || "");
       if (!code.startsWith("cmc_code_") || !redirectUri || !clientId || !codeVerifier) {
         return res.status(400).json({ error: "invalid_request" });
@@ -399,7 +432,7 @@ export default async function handler(req, res) {
   }
 
   if (action === "revoke") {
-    const p = parseBody(req);
+    const p = await parseBody(req);
     if (p.token) revokedTokens.set(sha256Hex(p.token), Date.now() + REFRESH_TTL_MS);
     return res.status(200).json({ ok: true });
   }
