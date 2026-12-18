@@ -1187,7 +1187,13 @@
       refreshAllInspectorData();
     }
 
+    let manualClose = false;
+    let reconnectTimer = null;
+    let reconnectAttempts = 0;
+
     function logout() {
+      manualClose = true;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       localStorage.removeItem("cmc_token");
       localStorage.removeItem("cmc_ws_token");
       state.token = "";
@@ -1264,12 +1270,22 @@
     emailInput.addEventListener("keydown", (e) => { if (e.key === "Enter") passInput.focus(); });
     passInput.addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
 
-    // Authenticated API helper
+    function getBackendBaseUrl() {
+      const raw = (state.wsHost || (!state.host.includes("vercel.app") ? state.host : "")).trim();
+      if (!raw) return window.location.origin;
+      const clean = raw.replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
+      const proto = clean.startsWith("localhost") || clean.startsWith("127.0.0.1") ? "http:" : "https:";
+      return `${proto}//${clean}`;
+    }
+
+    // Authenticated API helper (routes backend APIs directly to live host/tunnel when hosted on Vercel)
     async function apiFetch(url, opts = {}) {
       const headers = new Headers(opts.headers || {});
       const tok = state.wsToken || state.token;
       if (tok) headers.set("Authorization", `Bearer ${tok}`);
-      const res = await fetch(url, { ...opts, headers });
+      headers.set("ngrok-skip-browser-warning", "1");
+      const fullUrl = url.startsWith("http") ? url : `${getBackendBaseUrl()}${url}`;
+      const res = await fetch(fullUrl, { ...opts, headers });
       if (res.status === 401) {
         logout();
         throw new Error("Sessiya tugadi, qayta kiring.");
@@ -1414,6 +1430,11 @@
     }
 
     function connectWebSocket(sessionName = "main") {
+      manualClose = true;
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
       if (ws) {
         try { ws.close(); } catch {}
         ws = null;
@@ -1422,6 +1443,7 @@
         clearInterval(pingTimer);
         pingTimer = null;
       }
+      manualClose = false;
 
       setShellStatus("SYNC", false);
       const isHttps = location.protocol === "https:";
@@ -1435,22 +1457,26 @@
       const tok = state.wsToken || state.token;
       const wsUrl = `${wsProto}//${targetHost}/ws?token=${encodeURIComponent(tok)}&cols=${term.cols || 80}&rows=${term.rows || 24}&session=${encodeURIComponent(sessionName)}`;
 
-      ws = new WebSocket(wsUrl);
-      ws.binaryType = "arraybuffer";
+      const sock = new WebSocket(wsUrl);
+      ws = sock;
+      sock.binaryType = "arraybuffer";
 
-      ws.onopen = () => {
+      sock.onopen = () => {
+        if (ws !== sock) return;
+        reconnectAttempts = 0;
         setShellStatus("ON", true);
         resizeTerminal();
         term.focus();
         pingTimer = setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(`\x02PING:${Date.now()}`);
+          if (sock.readyState === WebSocket.OPEN) {
+            sock.send(`\x02PING:${Date.now()}`);
           }
         }, 4000);
-        ws.send(`\x02PING:${Date.now()}`);
+        sock.send(`\x02PING:${Date.now()}`);
       };
 
-      ws.onmessage = (ev) => {
+      sock.onmessage = (ev) => {
+        if (ws !== sock) return;
         if (typeof ev.data === "string" && ev.data.startsWith("\x02PONG:")) {
           const sent = Number(ev.data.slice(6));
           if (sent > 0) {
@@ -1462,16 +1488,33 @@
         term.write(data);
       };
 
-      ws.onclose = () => {
+      sock.onclose = (ev) => {
+        if (ws !== sock) return;
         setShellStatus("OFF", false);
         shellPing.textContent = "—";
-        if (pingTimer) clearInterval(pingTimer);
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        if (!manualClose && state.token && ev.code !== 1008) {
+          const delay = Math.min(8000, 800 * Math.pow(1.5, reconnectAttempts++));
+          reconnectTimer = setTimeout(() => {
+            if (!manualClose && state.token) connectWebSocket(state.activeSession);
+          }, delay);
+        }
       };
 
-      ws.onerror = () => {
-        setShellStatus("ERR", false);
+      sock.onerror = () => {
+        if (ws === sock) setShellStatus("ERR", false);
       };
     }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && state.token && viewShell.classList.contains("active")) {
+        if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+          reconnectAttempts = 0;
+          connectWebSocket(state.activeSession);
+        }
+        refreshAllInspectorData();
+      }
+    });
 
     function setShellStatus(label, ok) {
       shellStatus.textContent = label;
@@ -1741,14 +1784,25 @@
       }
     }
 
+    let telemetryFallbackTimer = null;
+    function ensureTelemetryFallback() {
+      if (telemetryFallbackTimer) return;
+      telemetryFallbackTimer = setInterval(() => {
+        if (!state.token || !viewShell.classList.contains("active")) return;
+        apiFetch("/api/telemetry").then((r) => r.json()).then(applyTelemetry).catch(() => {});
+      }, 5000);
+    }
+
     async function startSseStream() {
       stopSseStream();
+      ensureTelemetryFallback();
       const tok = state.wsToken || state.token;
       if (!tok) return;
       sseAbort = new AbortController();
       try {
-        const res = await fetch(`/api/events?token=${encodeURIComponent(tok)}`, {
+        const res = await fetch(`${getBackendBaseUrl()}/api/events?token=${encodeURIComponent(tok)}`, {
           signal: sseAbort.signal,
+          headers: { "ngrok-skip-browser-warning": "1" },
         });
         if (!res.ok || !res.body) return;
         const reader = res.body.getReader();
