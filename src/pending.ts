@@ -1,31 +1,39 @@
 /**
  * Pending (tasdiq kutayotgan) xavfli buyruqlar store.
- * In-memory — server qayta ishga tushganda tozalanadi.
  */
 
 import { randomUUID } from "node:crypto";
+import { cmcEvents } from "./events.js";
 
 export interface PendingCommand {
   id: string;
   command: string;
   cwd: string;
   riskLevel: string;
+  reason?: string;
   createdAt: string;
   status: "pending" | "approved" | "denied";
 }
 
 const pending = new Map<string, PendingCommand>();
 
-export function addPending(command: string, cwd: string, riskLevel: string): PendingCommand {
+export function addPending(
+  command: string,
+  cwd: string,
+  riskLevel: string,
+  reason?: string
+): PendingCommand {
   const entry: PendingCommand = {
     id: randomUUID(),
     command,
     cwd,
     riskLevel,
+    reason,
     createdAt: new Date().toISOString(),
     status: "pending",
   };
   pending.set(entry.id, entry);
+  cmcEvents.emitCmc("pending_added", entry);
   return entry;
 }
 
@@ -46,8 +54,7 @@ export function setPendingStatus(
   const entry = pending.get(id);
   if (!entry || entry.status !== "pending") return undefined;
   entry.status = status;
-  // Approved/denied yozuvlarni 5 daqiqadan keyin tozalash mumkin, lekin
-  // hozircha saqlab turamiz (listPending faqat pendinglarni ko'rsatadi).
+  cmcEvents.emitCmc("pending_resolved", { id, status });
   return entry;
 }
 

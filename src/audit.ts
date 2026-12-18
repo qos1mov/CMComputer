@@ -3,9 +3,6 @@
  *
  * Har bir run_command chaqiruvini logs/commands.log fayliga yozadi:
  *   ts, command, cwd, result (success/error), durationMs (+ qo'shimcha detallar)
- *
- * Fayl hajmi 5MB dan oshsa, eskisi logs/commands.log.1 ga arxivlanadi
- * va yangi bo'sh fayl boshlanadi.
  */
 
 import {
@@ -17,6 +14,7 @@ import {
 } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cmcEvents } from "./events.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LOG_DIR = join(__dirname, "..", "logs");
@@ -31,7 +29,6 @@ export interface AuditEntry {
   cwd: string;
   result: AuditResult;
   durationMs: number;
-  // Qo'shimcha, ixtiyoriy detallar (mavjud bo'lsa yoziladi):
   riskLevel?: string;
   confirmed?: boolean;
   exitCode?: number | null;
@@ -43,10 +40,6 @@ export interface AuditRecord extends AuditEntry {
   ts: string;
 }
 
-/**
- * Fayl 5MB dan oshgan bo'lsa, uni .1 ga arxivlaydi.
- * Eski arxiv bo'lsa, ustidan yoziladi (faqat bitta arxiv saqlanadi).
- */
 async function rotateIfNeeded(): Promise<void> {
   try {
     const info = await stat(LOG_FILE);
@@ -54,14 +47,10 @@ async function rotateIfNeeded(): Promise<void> {
       await rename(LOG_FILE, ARCHIVE_FILE);
     }
   } catch {
-    // Fayl mavjud emas — hali rotatsiya kerak emas.
+    // Fayl mavjud emas
   }
 }
 
-/**
- * Bitta buyruq natijasini logs/commands.log ga yozadi.
- * Asosiy ish oqimini to'xtatmasin — xato bo'lsa jimgina o'tkazib yuboriladi.
- */
 export async function logCommand(entry: AuditEntry): Promise<void> {
   try {
     await mkdir(LOG_DIR, { recursive: true });
@@ -73,15 +62,12 @@ export async function logCommand(entry: AuditEntry): Promise<void> {
     };
 
     await appendFile(LOG_FILE, JSON.stringify(record) + "\n", "utf8");
+    cmcEvents.emitCmc("command_logged", record);
   } catch {
     // Log yozib bo'lmasa ham asosiy buyruq bajarilishi to'xtamasin.
   }
 }
 
-/**
- * Oxirgi N ta yozuvni qaytaradi (eng yangisi oxirida).
- * Faqat joriy commands.log dan o'qiydi — arxivga qaramaydi.
- */
 export async function getRecentCommands(limit = 20): Promise<AuditRecord[]> {
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 20;
 

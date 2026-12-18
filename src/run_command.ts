@@ -1,31 +1,7 @@
-
-function safeParseArgv(command: string): string[] | null {
-  const s = String(command || "").trim();
-  if (!s) return null;
-  if (/[|;&`$()<>]/.test(s) || s.includes("\n")) return null;
-  const parts: string[] = [];
-  let cur = "";
-  let q: string | null = null;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (q) { if (c === q) q = null; else cur += c; continue; }
-    if (c === '"' || c === "'") { q = c; continue; }
-    if (/\s/.test(c)) { if (cur) { parts.push(cur); cur = ""; } continue; }
-    cur += c;
-  }
-  if (q) return null;
-  if (cur) parts.push(cur);
-  if (!parts.length || parts[0] === "eval" || parts[0] === "exec") return null;
-  return parts;
-}
-
 /**
  * run_command – umumiy buyruq bajarish tooli
  *
  * Hech qanday fixed WORKDIR yoki sandbox yo'q.
- * Claude istalgan papkada ishlay oladi, yangi papka yaratishi,
- * boshqa papkalarga erkin o'tishi mumkin.
- *
  * Xavfli buyruqlar (dangerous / hard_write) uchun confirmed:true talab qilinadi.
  */
 
@@ -44,7 +20,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const STATE_DIR = join(__dirname, "..", ".state");
 const LAST_CWD_PATH = join(STATE_DIR, "last-cwd");
 
-function getDefaultCwd(): string {
+export function getDefaultCwd(): string {
   try {
     if (existsSync(LAST_CWD_PATH)) {
       const last = readFileSync(LAST_CWD_PATH, "utf8").trim();
@@ -83,7 +59,6 @@ function extractFinalCwd(stdout: string, fallback: string): { cleanStdout: strin
 
 export interface RunCommandInput {
   command: string;
-  /** Nima uchun bu buyruq bajarilayapti — har chaqiruvda majburiy */
   reason: string;
   cwd?: string;
   confirmed?: boolean;
@@ -112,9 +87,6 @@ async function resolveCwd(requestedCwd?: string): Promise<string> {
   return base;
 }
 
-/**
- * Asosiy bajarish funksiyasi.
- */
 export async function runCommand(input: RunCommandInput): Promise<RunCommandResult> {
   const start = Date.now();
   const riskLevel = getRiskLevel(input.command);
@@ -122,8 +94,8 @@ export async function runCommand(input: RunCommandInput): Promise<RunCommandResu
 
   // --- Tasdiqlash tekshiruvi ---
   if (needsConfirm && !input.confirmed) {
-    const cwdForPending = input.cwd ?? process.cwd();
-    const pending = addPending(input.command, cwdForPending, riskLevel);
+    const cwdForPending = input.cwd ?? getDefaultCwd();
+    const pending = addPending(input.command, cwdForPending, riskLevel, input.reason);
 
     const msg =
       `Bu buyruq xavfli (${riskLevel}): "${input.command}". ` +
@@ -162,7 +134,7 @@ export async function runCommand(input: RunCommandInput): Promise<RunCommandResu
     const msg = (err as Error).message;
     await logCommand({
       command: input.command,
-      cwd: input.cwd ?? process.cwd(),
+      cwd: input.cwd ?? getDefaultCwd(),
       result: "error",
       durationMs: Date.now() - start,
       riskLevel,
@@ -175,7 +147,7 @@ export async function runCommand(input: RunCommandInput): Promise<RunCommandResu
       stderr: msg,
       exitCode: null,
       durationMs: Date.now() - start,
-      cwd: input.cwd ?? process.cwd(),
+      cwd: input.cwd ?? getDefaultCwd(),
       riskLevel,
       error: msg,
     };

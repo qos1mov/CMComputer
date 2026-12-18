@@ -1,37 +1,34 @@
 /**
- * Local web dashboard for CMC.
+ * Local web server for CMC (Shell, Telemetry, SSE, MCP OAuth 2.1, PWA).
  * Port: process.env.DASHBOARD_PORT || 3847
- * Routes:
- *   GET  /dashboard          — HTML panel
- *   GET  /api/status         — server status + start time
- *   GET  /api/commands?limit — recent commands
- *   GET  /api/pending        — pending confirmation list
- *   POST /api/pending/:id/approve — approve & run command
- *   POST /api/pending/:id/deny    — deny pending command
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { readFile } from "node:fs/promises";
-import { join, dirname } from "node:path";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import { getRecentCommands } from "./audit.js";
 import { listPending, getPending, setPendingStatus, removePending } from "./pending.js";
-import { runCommand } from "./run_command.js";
+import { runCommand, getDefaultCwd } from "./run_command.js";
 import { touchActivity, getSessionInfo, getIdleTimeoutMs, readSession } from "./session.js";
-import { setupShellWebSocket } from "./shell.js";
+import { setupShellWebSocket, listShellSessions, killShellSession, verifyShellToken } from "./shell.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import { createCmcMcpServer } from "./mcp-server.js";
 import { handleOAuthRoute, verifyBearerAccessToken, sendUnauthorized } from "./oauth.js";
+import { collectTelemetry } from "./telemetry.js";
+import { cmcEvents, type CmcEvent } from "./events.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = join(__dirname, "..", "index.html");
 const PORT = Number(process.env.DASHBOARD_PORT) || 3847;
 const HOST = process.env.DASHBOARD_HOST || "0.0.0.0";
 const STARTED_AT = new Date().toISOString();
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15MB
 
 function json(res: ServerResponse, status: number, body: unknown): void {
-  const data = JSON.stringify(body, null, 2);
+  const data = JSON.stringify(body);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
@@ -48,311 +45,22 @@ function html(res: ServerResponse, body: string): void {
   res.end(body);
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+function readBody(req: IncomingMessage, maxBytes = MAX_UPLOAD_BYTES + 2 * 1024 * 1024): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (c) => chunks.push(c));
+    let total = 0;
+    req.on("data", (c: Buffer) => {
+      total += c.length;
+      if (total > maxBytes) {
+        reject(new Error("Payload juda katta (maksimal 15MB)"));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
-}
-
-function dashboardHtml(): string {
-  return `<!doctype html>
-<html lang="uz">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>CMC Dashboard</title>
-<style>
-  :root {
-    --bg: #0d0e14;
-    --card: #161b22;
-    --border: #30363d;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --green: #3fb950;
-    --red: #f85149;
-    --yellow: #d29922;
-    --blue: #58a6ff;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 0;
-    font-family: "JetBrains Mono", Menlo, Consolas, monospace;
-    background: var(--bg); color: var(--text);
-    min-height: 100vh;
-  }
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 24px; border-bottom: 1px solid var(--border);
-    background: var(--card);
-  }
-  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
-  header h1 span { color: var(--green); }
-  .status-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 6px 12px; border-radius: 999px;
-    font-size: 12px; border: 1px solid var(--border);
-  }
-  .status-pill .dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--green); box-shadow: 0 0 6px var(--green);
-  }
-  .status-pill.off .dot { background: var(--red); box-shadow: 0 0 6px var(--red); }
-  main { padding: 24px; max-width: 960px; margin: 0 auto; }
-  section { margin-bottom: 28px; }
-  section h2 {
-    margin: 0 0 12px; font-size: 14px; color: var(--muted);
-    text-transform: uppercase; letter-spacing: 0.06em;
-  }
-  .card {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 10px; padding: 16px; overflow: hidden;
-  }
-  .meta { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-  .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
-  .cmd-list { list-style: none; margin: 0; padding: 0; }
-  .cmd-item {
-    padding: 12px 0; border-bottom: 1px solid var(--border);
-    font-size: 13px;
-  }
-  .cmd-item:last-child { border-bottom: none; }
-  .cmd-line { word-break: break-all; }
-  .cmd-line code {
-    background: #0d1117; padding: 2px 6px; border-radius: 4px;
-    color: var(--blue);
-  }
-  .cmd-meta {
-    margin-top: 6px; font-size: 11px; color: var(--muted);
-    display: flex; flex-wrap: wrap; gap: 10px;
-  }
-  .badge {
-    display: inline-block; padding: 2px 8px; border-radius: 4px;
-    font-size: 11px; font-weight: 600;
-  }
-  .badge.success { background: rgba(63,185,80,0.15); color: var(--green); }
-  .badge.error { background: rgba(248,81,73,0.15); color: var(--red); }
-  .badge.pending { background: rgba(210,153,34,0.15); color: var(--yellow); }
-  .badge.dangerous { background: rgba(248,81,73,0.2); color: var(--red); }
-  .badge.hard_write { background: rgba(210,153,34,0.2); color: var(--yellow); }
-  .actions { margin-top: 10px; display: flex; gap: 8px; }
-  button {
-    font: 12px monospace; border: none; border-radius: 6px;
-    padding: 8px 14px; cursor: pointer;
-  }
-  button.approve { background: var(--green); color: #0d0e14; }
-  button.approve:hover { filter: brightness(1.1); }
-  button.deny { background: transparent; color: var(--red); border: 1px solid var(--red); }
-  button.deny:hover { background: rgba(248,81,73,0.1); }
-  button:disabled { opacity: 0.5; cursor: default; }
-  .refresh {
-    background: transparent; color: var(--muted);
-    border: 1px solid var(--border); padding: 6px 12px;
-  }
-  .refresh:hover { color: var(--text); border-color: var(--muted); }
-  footer {
-    text-align: center; padding: 16px; font-size: 11px; color: var(--muted);
-  }
-</style>
-</head>
-<body>
-<header>
-  <h1><span>CMC</span> Dashboard</h1>
-  <div style="display:flex;align-items:center;gap:12px">
-    <div id="statusPill" class="status-pill">
-      <span class="dot"></span>
-      <span id="statusText">...</span>
-    </div>
-    <button class="refresh" id="refreshBtn" title="Yangilash">↻</button>
-  </div>
-</header>
-<main>
-  <section>
-    <h2>Server holati</h2>
-    <div class="card">
-      <div class="meta" id="serverMeta">Yuklanmoqda...</div>
-    </div>
-  </section>
-
-  <section>
-    <h2>Tasdiq kutayotgan buyruqlar</h2>
-    <div class="card">
-      <ul class="cmd-list" id="pendingList">
-        <li class="empty">Yuklanmoqda...</li>
-      </ul>
-    </div>
-  </section>
-
-  <section>
-    <h2>Oxirgi buyruqlar</h2>
-    <div class="card">
-      <ul class="cmd-list" id="cmdList">
-        <li class="empty">Yuklanmoqda...</li>
-      </ul>
-    </div>
-  </section>
-</main>
-<footer>CMC local dashboard · faqat localhost</footer>
-<script>
-(function () {
-  const statusPill = document.getElementById("statusPill");
-  const statusText = document.getElementById("statusText");
-  const serverMeta = document.getElementById("serverMeta");
-  const pendingList = document.getElementById("pendingList");
-  const cmdList = document.getElementById("cmdList");
-  const refreshBtn = document.getElementById("refreshBtn");
-
-  function esc(s) {
-    return String(s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function riskBadge(level) {
-    if (!level) return "";
-    const cls = level === "dangerous" || level === "hard_write" ? level : "";
-    return '<span class="badge ' + cls + '">' + esc(level) + "</span>";
-  }
-
-  function resultBadge(r) {
-    const cls = r === "success" ? "success" : "error";
-    return '<span class="badge ' + cls + '">' + esc(r) + "</span>";
-  }
-
-  async function loadStatus() {
-    try {
-      const res = await fetch("/api/status");
-      const data = await res.json();
-      statusPill.classList.remove("off");
-      statusText.textContent = "ON";
-      const started = data.startedAt ? new Date(data.startedAt).toLocaleString() : "—";
-      let sessionLine = "";
-      if (data.session) {
-        const last = data.session.lastActivityAt
-          ? new Date(data.session.lastActivityAt).toLocaleString()
-          : "—";
-        sessionLine =
-          "<br>Sessiya: " + esc(data.session.tokenPreview || "—") +
-          " · Oxirgi faollik: " + esc(last) +
-          " · Idle limit: " + esc(data.session.idleTimeoutMin) + " min";
-      }
-      serverMeta.innerHTML =
-        "Holat: <strong style=\"color:var(--green)\">ON</strong> · " +
-        "Ishga tushgan: " + esc(started) + " · " +
-        "Port: " + esc(data.port) + sessionLine;
-    } catch (e) {
-      statusPill.classList.add("off");
-      statusText.textContent = "OFF";
-      serverMeta.textContent = "Serverga ulanish imkonsiz.";
-    }
-  }
-
-  async function loadPending() {
-    try {
-      const res = await fetch("/api/pending");
-      const data = await res.json();
-      const items = data.pending || [];
-      if (items.length === 0) {
-        pendingList.innerHTML = '<li class="empty">Tasdiq kutayotgan buyruq yo\\'q.</li>';
-        return;
-      }
-      pendingList.innerHTML = items.map(function (p) {
-        return (
-          '<li class="cmd-item" data-id="' + esc(p.id) + '">' +
-            '<div class="cmd-line"><code>' + esc(p.command) + "</code></div>" +
-            '<div class="cmd-meta">' +
-              riskBadge(p.riskLevel) +
-              "<span>cwd: " + esc(p.cwd) + "</span>" +
-              "<span>" + esc(new Date(p.createdAt).toLocaleString()) + "</span>" +
-            "</div>" +
-            '<div class="actions">' +
-              '<button class="approve" data-action="approve">Ruxsat berish</button>' +
-              '<button class="deny" data-action="deny">Rad etish</button>' +
-            "</div>" +
-          "</li>"
-        );
-      }).join("");
-    } catch (e) {
-      pendingList.innerHTML = '<li class="empty">Xato: ' + esc(e.message) + "</li>";
-    }
-  }
-
-  async function loadCommands() {
-    try {
-      const res = await fetch("/api/commands?limit=30");
-      const data = await res.json();
-      const items = data.commands || [];
-      if (items.length === 0) {
-        cmdList.innerHTML = '<li class="empty">Hali buyruq bajarilmagan.</li>';
-        return;
-      }
-      // eng yangisi yuqorida
-      const ordered = items.slice().reverse();
-      cmdList.innerHTML = ordered.map(function (r) {
-        return (
-          '<li class="cmd-item">' +
-            '<div class="cmd-line"><code>' + esc(r.command) + "</code></div>" +
-            '<div class="cmd-meta">' +
-              resultBadge(r.result) +
-              (r.riskLevel ? riskBadge(r.riskLevel) : "") +
-              "<span>" + esc(r.durationMs) + "ms</span>" +
-              "<span>cwd: " + esc(r.cwd) + "</span>" +
-              "<span>" + esc(new Date(r.ts).toLocaleString()) + "</span>" +
-              (r.reason ? "<span>" + esc(r.reason) + "</span>" : "") +
-            "</div>" +
-          "</li>"
-        );
-      }).join("");
-    } catch (e) {
-      cmdList.innerHTML = '<li class="empty">Xato: ' + esc(e.message) + "</li>";
-    }
-  }
-
-  async function act(id, action) {
-    const btn = pendingList.querySelector('[data-id="' + id + '"]');
-    if (btn) {
-      btn.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
-    }
-    try {
-      const res = await fetch("/api/pending/" + encodeURIComponent(id) + "/" + action, {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "Xato");
-      }
-    } catch (e) {
-      alert(e.message);
-    }
-    await loadPending();
-    await loadCommands();
-  }
-
-  pendingList.addEventListener("click", function (e) {
-    const t = e.target;
-    if (!(t instanceof HTMLElement)) return;
-    const action = t.getAttribute("data-action");
-    if (!action) return;
-    const item = t.closest("[data-id]");
-    if (!item) return;
-    const id = item.getAttribute("data-id");
-    if (id) act(id, action);
-  });
-
-  async function refresh() {
-    await Promise.all([loadStatus(), loadPending(), loadCommands()]);
-  }
-
-  refreshBtn.addEventListener("click", refresh);
-  refresh();
-  setInterval(refresh, 5000);
-})();
-</script>
-</body>
-</html>`;
 }
 
 function cleanVal(v: unknown): string {
@@ -416,6 +124,95 @@ function checkPassword(inputPass: string, envList: string[]): boolean {
   return false;
 }
 
+async function authorizeApiRequest(req: IncomingMessage, url: URL): Promise<boolean> {
+  const authHeader = String(req.headers["authorization"] || "").trim();
+  const bearer = /^Bearer\s+(.+)$/i.exec(authHeader)?.[1]?.trim() || "";
+  const queryToken = url.searchParams.get("token") || "";
+  const token = bearer || queryToken;
+  if (!token) return false;
+  return verifyShellToken(token, req);
+}
+
+function manifestJson(): string {
+  return JSON.stringify(
+    {
+      name: "CMC — Remote Computer Shell",
+      short_name: "CMC",
+      description: "Pure OLED #000000 remote interactive PTY terminal & Claude MCP gateway",
+      start_url: "/#/shell",
+      scope: "/",
+      display: "standalone",
+      orientation: "any",
+      background_color: "#000000",
+      theme_color: "#000000",
+      icons: [
+        {
+          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23000000' stroke='%2330ff91' stroke-width='6'/%3E%3Cpath d='M52 68L92 96L52 124M104 124H140' stroke='%2330ff91' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+          sizes: "192x192",
+          type: "image/svg+xml",
+          purpose: "any maskable",
+        },
+        {
+          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%23000000' stroke='%2330ff91' stroke-width='14'/%3E%3Cpath d='M138 180L246 256L138 332M278 332H374' stroke='%2330ff91' stroke-width='30' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+          sizes: "512x512",
+          type: "image/svg+xml",
+          purpose: "any maskable",
+        },
+      ],
+    },
+    null,
+    2
+  );
+}
+
+function serviceWorkerJs(): string {
+  return `// CMC Minimal PWA Service Worker (network-first, zero stale cache)
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET") return;
+  e.respondWith(fetch(e.request).catch(() => new Response("Offline", { status: 503 })));
+});
+`;
+}
+
+// Track active SSE clients for telemetry broadcast
+const sseClients = new Set<ServerResponse>();
+let telemetryTimer: ReturnType<typeof setInterval> | null = null;
+
+function ensureTelemetryBroadcast(): void {
+  if (telemetryTimer) return;
+  telemetryTimer = setInterval(async () => {
+    if (sseClients.size === 0) {
+      if (telemetryTimer) {
+        clearInterval(telemetryTimer);
+        telemetryTimer = null;
+      }
+      return;
+    }
+    try {
+      const data = await collectTelemetry();
+      const payload = `event: telemetry\ndata: ${JSON.stringify(data)}\n\n`;
+      for (const client of sseClients) {
+        if (!client.writableEnded) {
+          client.write(payload);
+        }
+      }
+    } catch {}
+  }, 3000);
+  if (telemetryTimer.unref) telemetryTimer.unref();
+}
+
+cmcEvents.on("cmc", (ev: CmcEvent) => {
+  if (sseClients.size === 0) return;
+  const payload = `event: ${ev.type}\ndata: ${JSON.stringify(ev.data)}\n\n`;
+  for (const client of sseClients) {
+    if (!client.writableEnded) {
+      client.write(payload);
+    }
+  }
+});
+
 async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   touchActivity();
   const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
@@ -426,8 +223,8 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   if (method === "OPTIONS") {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
     });
     res.end();
     return;
@@ -445,7 +242,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     if (handled) return;
   }
 
-  // Streamable HTTP MCP endpoint (100% OAuth 2.1 + PKCE Bearer token only; legacy ?token= rejected)
+  // Streamable HTTP MCP endpoint
   if (path === "/mcp") {
     const auth = await verifyBearerAccessToken(req);
     if (!auth) {
@@ -453,7 +250,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       return;
     }
     if (method !== "POST") {
-      res.writeHead(405, { "Content-Type": "application/json; charset=utf-8", "Allow": "POST" });
+      res.writeHead(405, { "Content-Type": "application/json; charset=utf-8", Allow: "POST" });
       res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed" }, id: null }));
       return;
     }
@@ -476,12 +273,33 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     await server.connect(transport);
     const webRes = await transport.handleRequest(webReq);
     const resHeaders: Record<string, string> = {};
-    webRes.headers.forEach((v, k) => { resHeaders[k] = v; });
+    webRes.headers.forEach((v, k) => {
+      resHeaders[k] = v;
+    });
     res.writeHead(webRes.status, resHeaders);
     const text = await webRes.text();
     res.end(text);
     void transport.close();
     void server.close();
+    return;
+  }
+
+  // PWA manifest & service worker
+  if (method === "GET" && path === "/manifest.json") {
+    res.writeHead(200, {
+      "Content-Type": "application/manifest+json; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    res.end(manifestJson());
+    return;
+  }
+
+  if (method === "GET" && path === "/sw.js") {
+    res.writeHead(200, {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    res.end(serviceWorkerJs());
     return;
   }
 
@@ -498,19 +316,16 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     }
   }
 
-  if (method === "GET" && (path === "/" || path === "/index.html")) {
-    try {
-      const content = await readFile(INDEX_HTML_PATH, "utf8");
-      html(res, content);
-      return;
-    } catch {
-      html(res, dashboardHtml());
-      return;
-    }
+  // Unified SPA on /, /index.html, and /dashboard
+  if (method === "GET" && (path === "/" || path === "/index.html" || path === "/dashboard")) {
+    const content = await readFile(INDEX_HTML_PATH, "utf8");
+    html(res, content);
+    return;
   }
 
-  if (method === "GET" && path === "/dashboard") {
-    html(res, dashboardHtml());
+  // Health check
+  if (method === "GET" && path === "/api/health") {
+    json(res, 200, { ok: true, status: "on", startedAt: STARTED_AT });
     return;
   }
 
@@ -518,7 +333,9 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   if (method === "POST" && (path === "/api/login" || path === "/api/mcp-url")) {
     const raw = await readBody(req);
     let body: any = {};
-    try { body = JSON.parse(raw); } catch {}
+    try {
+      body = JSON.parse(raw);
+    } catch {}
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
 
@@ -531,7 +348,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     ].filter(Boolean) as string[];
 
     const session = await readSession().catch(() => null);
-    const sessionToken = session?.token || process.env.ACCESS_TOKEN || process.env.MCP_TOKEN || "cmc-session-token";
+    const sessionToken = session?.token || process.env.ACCESS_TOKEN || process.env.MCP_TOKEN || "";
 
     const envPasswords = [
       process.env.PASSWORD_HASH,
@@ -551,8 +368,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       const passOk = envPasswords.length === 0 || checkPassword(password, envPasswords);
       authOk = emailOk && passOk;
     } else {
-      // Local development or first run: accept session token or any non-empty password
-      authOk = (password.length > 0 && email.length > 0) || (password === sessionToken);
+      authOk = (password.length > 0 && email.length > 0) || (Boolean(sessionToken) && password === sessionToken);
     }
 
     if (!authOk) {
@@ -560,18 +376,122 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       return;
     }
 
-    const hostHeader = req.headers.host || `localhost:${PORT}`;
-    const cleanHost = String(process.env.CMC_WS_HOST || hostHeader).replace(/^https?:\/\//, "").replace(/\/$/, "");
-    const proto = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(cleanHost) ? "http" : "https";
+    const hostHeader = String(req.headers["x-forwarded-host"] || req.headers.host || `localhost:${PORT}`).split(",")[0].trim();
+    const cleanHost = hostHeader.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    const rawWsHost = process.env.NGROK_DOMAIN || process.env.CMC_WS_HOST || cleanHost;
+    const wsHost = cleanVal(rawWsHost).replace(/^(https?|wss?):\/\//i, "").replace(/\/$/, "");
+    const proto = String(
+      req.headers["x-forwarded-proto"] ||
+        (/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(cleanHost) ? "http" : "https")
+    )
+      .split(",")[0]
+      .trim();
     const mcpUrl = `${proto}://${cleanHost}/mcp`;
+    const wsToken =
+      sessionToken ||
+      cleanVal(process.env.CMC_RELAY_TOKEN || process.env.CMC_TOKEN || process.env.ACCESS_TOKEN || process.env.MCP_TOKEN || "");
 
     json(res, 200, {
       ok: true,
-      url: mcpUrl,
-      mcpUrl: mcpUrl,
       host: cleanHost,
+      wsHost,
+      wsToken,
+      token: wsToken,
       oauth: true,
+      mcpUrl,
+      url: mcpUrl,
     });
+    return;
+  }
+
+  // --- Protected /api/* routes below ---
+  if (path.startsWith("/api/")) {
+    const authed = await authorizeApiRequest(req, url);
+    if (!authed) {
+      json(res, 401, { ok: false, error: "Unauthorized: Bearer token required" });
+      return;
+    }
+  }
+
+  // GET /api/events (Real-time SSE stream)
+  if (method === "GET" && path === "/api/events") {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+    res.write(`event: connected\ndata: ${JSON.stringify({ ts: new Date().toISOString() })}\n\n`);
+    sseClients.add(res);
+    ensureTelemetryBroadcast();
+
+    const keepAlive = setInterval(() => {
+      if (!res.writableEnded) {
+        res.write(": ping\n\n");
+      }
+    }, 20000);
+    if (keepAlive.unref) keepAlive.unref();
+
+    req.on("close", () => {
+      clearInterval(keepAlive);
+      sseClients.delete(res);
+    });
+    return;
+  }
+
+  // GET /api/telemetry
+  if (method === "GET" && path === "/api/telemetry") {
+    const data = await collectTelemetry();
+    json(res, 200, data);
+    return;
+  }
+
+  // GET /api/sessions
+  if (method === "GET" && path === "/api/sessions") {
+    const sessions = await listShellSessions();
+    json(res, 200, { ok: true, sessions });
+    return;
+  }
+
+  // DELETE /api/sessions/:name
+  const sessionDelMatch = path.match(/^\/api\/sessions\/([^/]+)$/);
+  if (method === "DELETE" && sessionDelMatch) {
+    const name = decodeURIComponent(sessionDelMatch[1]);
+    const ok = await killShellSession(name);
+    json(res, ok ? 200 : 404, { ok, name });
+    return;
+  }
+
+  // POST /api/upload
+  if (method === "POST" && path === "/api/upload") {
+    try {
+      const raw = await readBody(req);
+      const body = JSON.parse(raw || "{}");
+      const rawName = String(body.filename || "").trim();
+      const b64 = String(body.contentBase64 || "").trim();
+      if (!rawName || !b64) {
+        json(res, 400, { ok: false, error: "filename va contentBase64 majburiy" });
+        return;
+      }
+      const safeName = basename(rawName).replace(/[^\w.\-()+ ]/g, "_");
+      if (!safeName || safeName === "." || safeName === "..") {
+        json(res, 400, { ok: false, error: "Noto'g'ri fayl nomi" });
+        return;
+      }
+      const buf = Buffer.from(b64, "base64");
+      if (buf.length > MAX_UPLOAD_BYTES) {
+        json(res, 413, { ok: false, error: "Fayl hajmi 15MB dan oshmasligi kerak" });
+        return;
+      }
+      const requestedDir = typeof body.targetDir === "string" && body.targetDir.trim() ? body.targetDir.trim() : "";
+      const targetDir = requestedDir && existsSync(requestedDir) ? requestedDir : getDefaultCwd();
+      await mkdir(targetDir, { recursive: true });
+      const destPath = join(targetDir, safeName);
+      await writeFile(destPath, buf);
+      json(res, 200, { ok: true, path: destPath, size: buf.length });
+    } catch (err) {
+      json(res, 400, { ok: false, error: (err as Error).message || "Yuklashda xato" });
+    }
     return;
   }
 
@@ -596,7 +516,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
   }
 
   if (method === "GET" && path === "/api/commands") {
-    const limit = Number(url.searchParams.get("limit")) || 20;
+    const limit = Number(url.searchParams.get("limit")) || 30;
     const commands = await getRecentCommands(limit);
     json(res, 200, { commands });
     return;
@@ -626,12 +546,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       return;
     }
 
-    // approve → confirmed:true bilan ishga tushirish
     setPendingStatus(id, "approved");
     try {
       const result = await runCommand({
         command: entry.command,
-        reason: "Dashboard orqali tasdiqlangan",
+        reason: entry.reason || "Web terminal orqali tasdiqlangan",
         cwd: entry.cwd,
         confirmed: true,
       });
@@ -672,17 +591,15 @@ export function startDashboard(): void {
     });
   });
 
-  // Attach interactive WebSocket shell handler
   setupShellWebSocket(server);
 
   server.listen(PORT, HOST, () => {
-    console.error(`CMC Web App (Shell & MCP): http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}/`);
-    console.error(`CMC Dashboard: http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}/dashboard`);
+    console.error(`CMC Web Terminal & MCP: http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}/`);
   });
 
   server.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code === "EADDRINUSE") {
-      console.error(`Dashboard port ${PORT} band — dashboard o‘chirib qo‘yildi.`);
+      console.error(`Port ${PORT} band — web server o‘chirib qo‘yildi.`);
     } else {
       console.error("[dashboard] error:", err.message);
     }

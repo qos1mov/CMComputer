@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 CMC PTY Bridge
-Provides a true pseudo-terminal (PTY) for interactive bash sessions.
+Provides a true pseudo-terminal (PTY) for interactive bash / persistent tmux sessions.
 Communicates with Node.js via stdin/stdout.
 Supports resize commands via \\x01COLS,ROWS\\n prefix.
 """
@@ -14,6 +14,9 @@ import termios
 import struct
 import fcntl
 import signal
+import shutil
+import subprocess
+import re
 
 def set_winsize(fd, rows, cols):
     try:
@@ -24,22 +27,46 @@ def set_winsize(fd, rows, cols):
     except Exception:
         pass
 
+def sanitize_session(raw):
+    s = re.sub(r"[^a-zA-Z0-9_-]", "", str(raw or "main"))[:24]
+    return s if s else "main"
+
+def configure_tmux_session(tmux_bin, sess_name):
+    opts = [
+        ["set-option", "-t", sess_name, "status", "off"],
+        ["set-option", "-t", sess_name, "mouse", "on"],
+        ["set-option", "-t", sess_name, "history-limit", "20000"],
+        ["set-option", "-t", sess_name, "escape-time", "0"],
+        ["set-option", "-t", sess_name, "focus-events", "on"],
+    ]
+    for args in opts:
+        try:
+            subprocess.run([tmux_bin, *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5)
+        except Exception:
+            pass
+
 def main():
     cols = 80
     rows = 24
+    session_name = "main"
+    use_tmux = True
+
     if len(sys.argv) > 2:
         try:
             cols = int(sys.argv[1])
             rows = int(sys.argv[2])
         except Exception:
             pass
+    if len(sys.argv) > 3:
+        session_name = sanitize_session(sys.argv[3])
+    if len(sys.argv) > 4 and sys.argv[4] == "notmux":
+        use_tmux = False
 
     master, slave = pty.openpty()
     set_winsize(master, rows, cols)
 
     pid = os.fork()
     if pid == 0:
-        # Child process: attach to slave PTY
         os.close(master)
         os.setsid()
         try:
@@ -56,7 +83,6 @@ def main():
         except Exception:
             pass
 
-        # Prefer bash for stable web terminal PTY interaction without capability probe hangs
         shell = os.environ.get("CMC_SHELL")
         if not shell:
             for candidate in ["/bin/bash", "/usr/bin/bash", os.environ.get("SHELL"), "/bin/sh"]:
@@ -65,6 +91,7 @@ def main():
                     break
         if not shell:
             shell = "/bin/sh"
+
         home = os.environ.get("HOME", "/home/muhamad")
         try:
             os.chdir(home)
@@ -73,15 +100,27 @@ def main():
 
         os.environ["TERM"] = "xterm-256color"
         os.environ["COLORTERM"] = "truecolor"
+
+        tmux_bin = shutil.which("tmux") if use_tmux else None
+        if tmux_bin:
+            full_sess = f"cmc_{session_name}"
+            # Ensure session exists with clean settings before attaching
+            has = subprocess.run([tmux_bin, "has-session", "-t", full_sess], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if has.returncode != 0:
+                subprocess.run([tmux_bin, "new-session", "-d", "-s", full_sess, "-x", str(cols), "-y", str(rows), shell, "-i"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            configure_tmux_session(tmux_bin, full_sess)
+            try:
+                os.execv(tmux_bin, [tmux_bin, "attach-session", "-t", full_sess])
+            except Exception:
+                pass
+
         try:
             os.execv(shell, [shell, "-i"])
         except Exception:
             os.execv("/bin/sh", ["/bin/sh"])
     else:
-        # Parent bridge process
         os.close(slave)
 
-        # Non-blocking stdin
         fl = fcntl.fcntl(sys.stdin.fileno(), fcntl.F_GETFL)
         fcntl.fcntl(sys.stdin.fileno(), fcntl.F_SETFL, fl | os.O_NONBLOCK)
 
@@ -91,7 +130,6 @@ def main():
             while True:
                 rlist, _, _ = select.select([sys.stdin.fileno(), master], [], [])
 
-                # From Node (browser stdin) -> PTY master
                 if sys.stdin.fileno() in rlist:
                     try:
                         chunk = os.read(sys.stdin.fileno(), 4096)
@@ -99,7 +137,6 @@ def main():
                             break
                         in_buf.extend(chunk)
 
-                        # Check for resize command: \x01COLS,ROWS\n
                         while True:
                             idx = in_buf.find(b"\n")
                             if idx == -1:
@@ -118,7 +155,6 @@ def main():
                             else:
                                 break
 
-                        # Flush remaining buffer to master
                         if in_buf:
                             if in_buf.startswith(b"\x01") and b"\n" not in in_buf:
                                 pass
@@ -130,7 +166,6 @@ def main():
                     except OSError:
                         break
 
-                # From PTY master -> Node (browser stdout)
                 if master in rlist:
                     try:
                         out = os.read(master, 4096)

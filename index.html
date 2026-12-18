@@ -3,38 +3,45 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>CMC — Claude MCP & Computer Shell</title>
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>CMC — Terminal & MCP</title>
 
-  <!-- Favicon -->
+  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090a10' stroke='%2330ff91' stroke-width='2'/%3E%3Cpath d='M8 11L15 16L8 21M18 21H24' stroke='%2330ff91' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-
-  <!-- xterm.js stylesheet -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23000000' stroke='%2330ff91' stroke-width='1.5'/%3E%3Cpath d='M8 11L15 16L8 21M18 21H24' stroke='%2330ff91' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" />
 
   <style>
     :root {
-      --bg: #090a10;
-      --card-bg: #11141c;
-      --card-hover: #161a25;
-      --surface: #181d29;
-      --border: #212735;
-      --border-accent: rgba(48, 255, 145, 0.35);
-      --text: #f0f3f6;
-      --text-muted: #7b8494;
+      --bg: #000000;
+      --surface: #050505;
+      --surface-2: #0a0a0c;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.18);
+      --border-active: #30ff91;
+      --text: #f4f4f5;
+      --muted: #71717a;
       --green: #30ff91;
-      --green-glow: rgba(48, 255, 145, 0.12);
-      --red: #f85149;
+      --green-dim: rgba(48, 255, 145, 0.08);
       --cyan: #38bdf8;
-      --mono: "JetBrains Mono", Menlo, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --amber: #f59e0b;
+      --red: #ff453a;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
     }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html, body {
-      margin: 0; padding: 0;
-      width: 100%; height: 100%;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
       background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
@@ -44,868 +51,1045 @@
 
     code, pre, .mono {
       font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
     }
 
-    /* REAL INDEPENDENT PAGES (Zero vertical page-scroll pollution) */
-    .view-screen {
+    /* ================= LOGIN SCREEN ================= */
+    #view-login {
       display: none;
       position: fixed;
       inset: 0;
       width: 100vw;
-      height: 100vh;
       height: 100dvh;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
       background: var(--bg);
-      z-index: 10;
-    }
-    .view-screen.active {
-      display: flex;
-    }
-
-    .center-wrap {
-      min-height: 100%;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      z-index: 50;
       align-items: center;
       justify-content: center;
-      padding: 24px 16px;
+      padding: 20px 16px;
+    }
+    #view-login.active {
+      display: flex;
     }
 
-    /* Card */
-    .card {
-      width: min(100%, 430px);
-      background: var(--card-bg);
+    .login-card {
+      width: min(100%, 410px);
+      background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 30px 26px;
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-      position: relative;
+      border-radius: 8px;
+      padding: 24px 20px;
       user-select: text;
     }
 
-    .badge-wrap {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      margin-bottom: 12px;
-      text-transform: uppercase;
-      font-family: var(--mono);
-    }
-
-    .badge-wrap .tag {
-      color: var(--green);
-      background: var(--green-glow);
-      border: 1px solid var(--border-accent);
-      padding: 2px 8px;
-      border-radius: 6px;
-    }
-
-    h1 {
-      margin: 0 0 8px;
-      font-size: 24px;
-      font-weight: 700;
-      color: var(--text);
-      letter-spacing: -0.02em;
-    }
-
-    .subtitle {
-      margin: 0 0 22px;
-      font-size: 13px;
-      color: var(--text-muted);
-      line-height: 1.5;
-    }
-
-    /* Form Fields */
-    .field-group {
-      margin-bottom: 16px;
-    }
-
-    label {
+    .tag-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-muted);
-      margin-bottom: 7px;
+      margin-bottom: 14px;
       font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
     }
 
-    .input-wrap {
+    .tag-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--green);
+      background: var(--green-dim);
+      border: 1px solid rgba(48, 255, 145, 0.28);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+
+    .login-title {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .login-sub {
+      margin: 0 0 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Compact MCP URL Strip directly inside Login */
+    .mcp-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      margin-bottom: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .mcp-strip-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+    .mcp-strip-label {
+      color: var(--muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .mcp-strip-url {
+      color: var(--cyan);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: all;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+    .field label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .input-box {
       position: relative;
       display: flex;
       align-items: center;
     }
-
-    .input-wrap svg.input-icon {
-      position: absolute;
-      left: 14px;
-      width: 16px;
-      height: 16px;
-      stroke: var(--text-muted);
-      pointer-events: none;
-      transition: stroke 0.15s;
-    }
-
-    input {
+    .input-box input {
       width: 100%;
-      box-sizing: border-box;
-      font: 14px var(--mono);
+      background: var(--bg);
       color: var(--text);
-      background: #0b0d13;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 14px 12px 40px;
+      border-radius: 6px;
+      padding: 10px 36px 10px 12px;
+      font-family: var(--mono);
+      font-size: 13px;
       outline: none;
-      transition: border-color 0.15s, box-shadow 0.15s;
+      transition: border-color 0.12s;
       user-select: text;
     }
-
-    input:focus {
-      border-color: var(--green);
-      box-shadow: 0 0 0 1px var(--green);
+    .input-box input:focus {
+      border-color: var(--border-active);
     }
 
-    input:focus + svg.input-icon {
-      stroke: var(--green);
-    }
-
-    .input-action-btn {
-      position: absolute;
-      right: 10px;
+    .icon-btn {
       background: transparent;
-      border: none;
-      color: var(--text-muted);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
       cursor: pointer;
-      padding: 6px;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 6px;
+      gap: 4px;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
     }
-    .input-action-btn:hover { color: var(--text); }
+    .icon-btn:hover {
+      border-color: var(--border-hover);
+      color: var(--text);
+      background: var(--surface-2);
+    }
 
-    /* Buttons */
-    button {
-      font-family: var(--sans);
-      font-size: 14px;
-      font-weight: 600;
-      border-radius: 8px;
+    .input-eye {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
       cursor: pointer;
-      transition: all 0.15s;
-      outline: none;
+      padding: 4px;
+      display: flex;
+    }
+    .input-eye:hover {
+      color: var(--text);
+    }
+
+    .host-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .host-link:hover {
+      color: var(--green);
+    }
+
+    .host-drawer {
+      display: none;
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+    }
+    .host-drawer.open {
+      display: block;
+    }
+
+    .primary-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 11px 16px;
+      background: var(--green);
+      color: #000000;
+      border: 1px solid var(--green);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
+      transition: filter 0.12s, opacity 0.12s;
     }
-
-    button.primary {
-      width: 100%;
-      margin-top: 10px;
-      color: #080a0f;
-      background: var(--green);
-      border: none;
-      padding: 13px 18px;
+    .primary-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
     }
-    button.primary:hover:not(:disabled) {
-      background: #46ff9f;
-      box-shadow: 0 0 16px var(--green-glow);
-    }
-    button.primary:disabled {
+    .primary-btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
     }
 
-    button.secondary {
-      width: 100%;
-      background: #141923;
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 11px 16px;
-      margin-top: 10px;
-    }
-    button.secondary:hover:not(:disabled) {
-      background: var(--surface);
-      border-color: var(--text-muted);
-    }
-
-    button.ghost {
-      background: transparent;
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      font-size: 12px;
-    }
-    button.ghost:hover {
-      color: var(--text);
-      border-color: var(--text-muted);
-      background: rgba(255, 255, 255, 0.03);
-    }
-
-    /* Error Alert */
-    .err-msg {
-      display: none !important;
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 8px;
-      background: rgba(239, 68, 68, 0.18);
-      border: 1px solid #ef4444;
-      color: #fee2e2;
-      font-size: 13px;
-      font-weight: 600;
-      line-height: 1.4;
-      animation: shake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-    }
-    .err-msg:empty {
-      display: none !important;
-    }
-    .err-msg.visible:not(:empty) {
-      display: flex !important;
-      align-items: center;
-      gap: 10px;
-    }
-
-    @keyframes shake {
-      10%, 90% { transform: translate3d(-1px, 0, 0); }
-      20%, 80% { transform: translate3d(2px, 0, 0); }
-      30%, 50%, 70% { transform: translate3d(-3px, 0, 0); }
-      40%, 60% { transform: translate3d(3px, 0, 0); }
-    }
-
-    /* Host Settings Drawer/Toggle */
-    .host-toggle-link {
-      font-size: 12px;
-      color: var(--text-muted);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      margin-top: 14px;
-      background: none;
-      border: none;
-      padding: 0;
-      font-family: var(--mono);
-    }
-    .host-toggle-link:hover { color: var(--green); }
-
-    .host-settings-panel {
+    .err-box {
       display: none;
       margin-top: 12px;
-      padding: 12px 14px;
-      background: #0b0d13;
-      border: 1px dashed var(--border);
-      border-radius: 8px;
-    }
-    .host-settings-panel.open { display: block; }
-
-    /* DASHBOARD / HOME MENU */
-    .menu-container {
-      width: min(100%, 640px);
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      user-select: text;
-    }
-
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 18px;
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-    }
-
-    .topbar-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 14px;
-      font-weight: 600;
+      padding: 9px 11px;
+      border: 1px solid var(--red);
+      background: rgba(255, 69, 58, 0.1);
+      color: #fecaca;
+      border-radius: 6px;
       font-family: var(--mono);
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--green);
-      background: var(--green-glow);
-      border: 1px solid var(--border-accent);
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-family: var(--mono);
-    }
-
-    .status-dot {
-      width: 6px; height: 6px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-
-    .dashboard-header {
-      margin-bottom: 4px;
-    }
-
-    .menu-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
-    }
-    @media (min-width: 640px) {
-      .menu-grid { grid-template-columns: 1fr 1fr; }
-    }
-
-    .action-card {
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 24px 22px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: all 0.2s ease;
-      cursor: pointer;
-      position: relative;
-    }
-    .action-card:hover {
-      background: var(--card-hover);
-      border-color: var(--text-muted);
-      transform: translateY(-2px);
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
-    }
-
-    .action-card.featured {
-      border-color: var(--border-accent);
-      background: linear-gradient(180deg, rgba(48, 255, 145, 0.04) 0%, rgba(17, 20, 28, 1) 100%);
-    }
-    .action-card.featured:hover {
-      border-color: var(--green);
-      box-shadow: 0 12px 28px var(--green-glow);
-    }
-
-    .card-badge {
-      position: absolute;
-      top: 18px; right: 18px;
-      background: var(--green-glow);
-      color: var(--green);
-      border: 1px solid var(--border-accent);
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 20px;
-      font-family: var(--mono);
-    }
-
-    .icon-box {
-      width: 44px; height: 44px;
-      border-radius: 10px;
-      background: #181d29;
-      border: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 16px;
-      color: var(--cyan);
-    }
-    .action-card.featured .icon-box {
-      color: var(--green);
-      background: rgba(48, 255, 145, 0.08);
-      border-color: var(--border-accent);
-    }
-
-    .action-title {
-      font-size: 17px;
-      font-weight: 700;
-      color: var(--text);
-      margin-bottom: 6px;
-    }
-
-    .action-desc {
-      font-size: 13px;
-      color: var(--text-muted);
-      line-height: 1.5;
-      margin-bottom: 20px;
-      flex-grow: 1;
-    }
-
-    .action-link {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--mono);
-    }
-    .action-card.featured .action-link {
-      color: var(--green);
-    }
-
-    /* MCP Screen */
-    .url-box {
-      margin-top: 10px;
-      padding: 14px;
-      background: #0b0d13;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      word-break: break-all;
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--green);
-      user-select: all;
-      font-family: var(--mono);
-    }
-
-    .info-list {
-      margin-top: 18px;
-      padding: 14px;
-      background: #0b0d13;
-      border-radius: 8px;
-      border: 1px solid var(--border);
       font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.6;
+      line-height: 1.4;
     }
-    .info-list ol { margin: 6px 0 0; padding-left: 18px; }
-    .info-list li { margin-bottom: 4px; }
-    .info-list code {
-      background: #181d29;
-      color: var(--cyan);
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 11px;
+    .err-box.visible {
+      display: block;
     }
 
-    /* FULLSCREEN SHELL */
+    /* ================= FULLSCREEN TERMINAL WORKSPACE ================= */
     #view-shell {
+      display: none;
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
       width: 100vw;
       height: 100vh;
       height: 100dvh;
-      background: #080a0f;
-      z-index: 100;
-      display: none;
+      background: var(--bg);
       flex-direction: column;
       overflow: hidden;
+      z-index: 10;
     }
-    #view-shell.active { display: flex; }
+    #view-shell.active {
+      display: flex;
+    }
 
-    .shell-topbar {
-      height: 40px;
-      background: #0f121a;
+    /* Razor 36px Top HUD */
+    .hud-bar {
+      height: 36px;
+      min-height: 36px;
+      background: var(--bg);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 12px;
+      padding: 0 8px;
+      gap: 6px;
       flex-shrink: 0;
-      user-select: none;
-    }
-
-    .shell-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 12px;
-      font-weight: 600;
       font-family: var(--mono);
+      font-size: 11px;
     }
 
-    .shell-actions {
+    .hud-left {
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .hud-left::-webkit-scrollbar { display: none; }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .dot.off {
+      background: var(--red);
     }
 
-    .shell-btn {
-      background: #161b26;
-      color: var(--text-muted);
+    /* Session Tabs */
+    .session-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .sess-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      height: 24px;
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 12px;
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.1s;
+    }
+    .sess-tab:hover {
+      border-color: var(--border-hover);
+      color: var(--text);
+    }
+    .sess-tab.active {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--green-dim);
+    }
+
+    /* Telemetry Micro-Pills */
+    .telem-group {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 10.5px;
+      white-space: nowrap;
+    }
+    @media (min-width: 720px) {
+      .telem-group {
+        display: inline-flex;
+      }
+    }
+    .telem-pill {
+      padding: 2px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+    }
+    .telem-pill b {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .hud-btn {
+      height: 26px;
+      padding: 0 7px;
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
+      white-space: nowrap;
     }
-    .shell-btn:hover {
+    .hud-btn:hover {
       color: var(--text);
-      border-color: var(--text-muted);
-      background: #1c2230;
+      border-color: var(--border-hover);
+      background: var(--surface-2);
+    }
+    .hud-btn.active {
+      color: var(--green);
+      border-color: var(--green);
+      background: var(--green-dim);
+    }
+    .hud-btn.danger:hover {
+      color: var(--red);
+      border-color: var(--red);
+    }
+
+    .pending-badge {
+      display: none;
+      height: 26px;
+      padding: 0 8px;
+      background: rgba(255, 69, 58, 0.14);
+      color: var(--red);
+      border: 1px solid var(--red);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      align-items: center;
+      gap: 5px;
+      animation: pulseBorder 1.6s infinite;
+    }
+    .pending-badge.visible {
+      display: inline-flex;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { border-color: var(--red); }
+      50% { border-color: rgba(255, 69, 58, 0.35); }
+    }
+
+    /* Inline Danger Approval Banner */
+    .approval-banner {
+      display: none;
+      background: rgba(5, 5, 5, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--red);
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+    .approval-banner.visible {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .approval-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1;
+    }
+    .approval-cmd {
+      color: var(--text);
+      font-weight: 600;
+      word-break: break-all;
+    }
+    .approval-meta {
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+    .approval-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-approve {
+      background: var(--green);
+      color: #000000;
+      border: 1px solid var(--green);
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-deny {
+      background: transparent;
+      color: var(--red);
+      border: 1px solid var(--red);
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Main Workspace Split (Terminal + Optional Side Inspector) */
+    .workspace-body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      width: 100%;
+      position: relative;
+      background: var(--bg);
     }
 
     #terminal-container {
       flex: 1;
-      width: 100%;
+      min-width: 0;
       height: 100%;
+      background: var(--bg);
       position: relative;
-      background: #080a0f;
       overflow: hidden;
     }
-
     #terminal-container .xterm {
       padding: 4px 6px;
       height: 100%;
     }
+    #terminal-container .xterm-viewport {
+      background-color: #000000 !important;
+    }
 
-    /* MOBILE ACCESSORY BAR: ONLY SHOWN ON TOUCH / PHONES */
-    .accessory-bar {
-      background: #0f121a;
-      border-top: 1px solid var(--border);
-      padding: 6px 8px;
+    /* Slide-over / Docked Inspector Drawer */
+    .inspector-drawer {
+      display: none;
+      width: min(100vw, 360px);
+      height: 100%;
+      background: rgba(5, 5, 5, 0.96);
+      backdrop-filter: blur(16px);
+      border-left: 1px solid var(--border);
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 25;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    .inspector-drawer.open {
+      display: flex;
+    }
+    @media (max-width: 767px) {
+      .inspector-drawer {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 100vw;
+        border-left: none;
+      }
+    }
+
+    .drawer-head {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .drawer-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      user-select: text;
+    }
+    .drawer-sec-title {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .drawer-box {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      padding: 8px 10px;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 6px;
+    }
+    .stat-cell {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px 8px;
+      background: var(--surface);
+    }
+    .stat-label {
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .stat-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+    .list-row {
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .list-row:last-child {
+      border-bottom: none;
+    }
+
+    /* ================= 2-TIER MOBILE SMART DECK ================= */
+    .touch-deck {
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      z-index: 20;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .touch-deck.hidden-desktop {
+      display: none;
+    }
+    @media (max-width: 900px), (pointer: coarse) {
+      .touch-deck.hidden-desktop {
+        display: flex;
+      }
+      .touch-deck.force-hidden {
+        display: none !important;
+      }
+    }
+
+    .deck-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
       overflow-x: auto;
       overflow-y: hidden;
       white-space: nowrap;
-      -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
-      flex-shrink: 0;
-      z-index: 10;
+      -webkit-overflow-scrolling: touch;
     }
-    .accessory-bar::-webkit-scrollbar { display: none; }
-
-    /* ON PC/DESKTOP (COMPUTERS WITH KEYBOARD), HIDE ACCESSORY BAR COMPLETELY */
-    @media (min-width: 768px) {
-      .accessory-bar {
-        display: none !important;
-      }
-    }
-    @media (hover: hover) and (pointer: fine) and (min-width: 640px) {
-      .accessory-bar {
-        display: none !important;
-      }
+    .deck-row::-webkit-scrollbar { display: none; }
+    .deck-row + .deck-row {
+      border-top: 1px solid var(--border);
+      padding-top: 4px;
     }
 
-    .acc-key {
+    .dk-btn {
+      height: 30px;
+      min-width: 34px;
+      padding: 0 8px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: 36px;
-      min-width: 38px;
-      padding: 0 10px;
-      background: #171c28;
-      color: var(--text);
-      border: 1px solid #252d3d;
-      border-radius: 6px;
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      user-select: none;
       touch-action: manipulation;
-      transition: background 0.1s, transform 0.05s;
+      flex-shrink: 0;
+      transition: background 0.08s, border-color 0.08s;
     }
-    .acc-key:active {
-      background: #232a3d;
-      transform: scale(0.95);
+    .dk-btn:active {
+      background: #141417;
+      border-color: var(--border-hover);
     }
-
-    .acc-key.modifier {
-      background: #141c2b;
+    .dk-btn.mod {
       color: var(--cyan);
-      border-color: rgba(56, 189, 248, 0.3);
     }
-    .acc-key.modifier.active {
+    .dk-btn.mod.active {
       background: var(--green);
-      color: #080a0f;
+      color: #000000;
       border-color: var(--green);
-      box-shadow: 0 0 10px rgba(48, 255, 145, 0.4);
     }
-
-    .acc-key.accent {
+    .dk-btn.accent {
       color: var(--green);
-      border-color: var(--border-accent);
     }
-
-    .acc-key.danger {
+    .dk-btn.danger {
       color: var(--red);
-      border-color: rgba(248, 81, 73, 0.35);
+    }
+    .dk-btn.macro {
+      height: 26px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--muted);
+      background: var(--bg);
+    }
+    .dk-btn.macro:hover, .dk-btn.macro:active {
+      color: var(--text);
+      border-color: var(--border-hover);
     }
 
-    .acc-key.sym {
-      color: var(--text-muted);
-      font-weight: 500;
+    /* ================= COMMAND PALETTE MODAL ================= */
+    .palette-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 12vh 14px 14px;
+    }
+    .palette-backdrop.open {
+      display: flex;
+    }
+    .palette-box {
+      width: min(100%, 480px);
+      background: var(--bg);
+      border: 1px solid var(--border-hover);
+      border-radius: 8px;
+      overflow: hidden;
+      font-family: var(--mono);
+    }
+    .palette-input {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: none;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      outline: none;
+    }
+    .palette-list {
+      max-height: 52vh;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .palette-item {
+      padding: 9px 10px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .palette-item:hover, .palette-item.selected {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--green);
+    }
+    .palette-hint {
+      font-size: 10.5px;
+      color: var(--muted);
     }
   </style>
 </head>
 <body>
 
-  <!-- VIEW 1: LOGIN PAGE (#/login) -->
-  <div id="view-login" class="view-screen active">
-    <div class="center-wrap">
-      <div class="card">
-        <div class="badge-wrap">
-          <span class="tag">CMC</span>
-          <span>Computer Gateway</span>
-        </div>
-
-        <h1>Kirish</h1>
-        <p class="subtitle">Claude MCP va kompyuter shell boshqaruvi uchun tizimga kiring.</p>
-
-        <div class="field-group">
-          <label for="login-email">Email / Username</label>
-          <div class="input-wrap">
-            <input id="login-email" type="text" placeholder="you@example.com" autocomplete="username" spellcheck="false" />
-            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-            </svg>
-          </div>
-        </div>
-
-        <div class="field-group">
-          <label for="login-pass">Parol / Sessiya tokeni</label>
-          <div class="input-wrap">
-            <input id="login-pass" type="password" placeholder="Parol yoki token" autocomplete="current-password" />
-            <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 2l-2 2m-1.5 1.5L14 9l-1.5-1.5-1.5 1.5L9 8l-1.5 1.5L6 8 2 12l2 2 4-4 2 2 1.5-1.5 1.5 1.5 2-2 1.5 1.5L21 2z"/><circle cx="17.5" cy="6.5" r="2.5"/>
-            </svg>
-            <button type="button" class="input-action-btn" id="btn-toggle-pass" title="Parolni ko'rsatish">
-              <svg id="pass-eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- Optional Host Settings -->
-        <div>
-          <button type="button" class="host-toggle-link" id="btn-toggle-host">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24M14.83 14.83l4.24 4.24M14.83 9.17l4.24-4.24M4.93 19.07l4.24-4.24"/></svg>
-            <span>Server manzili sozlamalari</span>
-          </button>
-          <div class="host-settings-panel" id="host-settings-panel">
-            <label for="custom-host">Server Host (Domeningiz)</label>
-            <div class="input-wrap">
-              <input id="custom-host" type="text" placeholder="cmcomputer.vercel.app" style="padding-left:14px" />
-            </div>
-          </div>
-        </div>
-
-        <div id="login-err" class="err-msg"></div>
-
-        <button id="btn-login" class="primary" type="button">
-          <span>Kirish</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-        </button>
+  <!-- 1. LOGIN SCREEN (with integrated MCP URL) -->
+  <div id="view-login" class="active">
+    <div class="login-card">
+      <div class="tag-row">
+        <span class="tag-badge">CMC // OLED</span>
+        <span id="login-host-badge">remote shell</span>
       </div>
-    </div>
-  </div>
 
-  <!-- VIEW 2: HOME MENU PAGE (#/menu) -->
-  <div id="view-menu" class="view-screen">
-    <div class="center-wrap">
-      <div class="menu-container">
-        <div class="topbar">
-          <div class="topbar-brand">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
-            <span>CMC COMPUTER</span>
-            <span class="status-pill" id="menu-status-pill">
-              <span class="status-dot"></span>
-              <span id="menu-status-text">Online</span>
-            </span>
-          </div>
-          <button id="btn-logout" class="ghost" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-            <span>Chiqish</span>
+      <h1 class="login-title">Terminalga kirish</h1>
+      <p class="login-sub">Kirishdan so‘ng to‘g‘ridan-to‘g‘ri kompyuter shell ochiladi.</p>
+
+      <!-- MCP Connector URL integrated right on Login -->
+      <div class="mcp-strip">
+        <div class="mcp-strip-left">
+          <span class="mcp-strip-label">Claude MCP Connector URL</span>
+          <span class="mcp-strip-url" id="login-mcp-url">https://cmcomputer.vercel.app/mcp</span>
+        </div>
+        <button type="button" class="icon-btn" id="btn-copy-login-mcp" title="MCP URL nusxalash">Copy</button>
+      </div>
+
+      <div class="field">
+        <label for="login-email">Email / Username</label>
+        <div class="input-box">
+          <input id="login-email" type="text" placeholder="you@example.com" autocomplete="username" spellcheck="false" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="login-pass">Parol / Sessiya tokeni</label>
+        <div class="input-box">
+          <input id="login-pass" type="password" placeholder="••••••••••••" autocomplete="current-password" />
+          <button type="button" class="input-eye" id="btn-toggle-pass" title="Ko'rsatish">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
+      </div>
 
-        <div class="dashboard-header">
-          <h1>Boshqaruv Markazi</h1>
-          <p class="subtitle" style="margin-bottom:0">Quyidagi xizmatlardan birini tanlang:</p>
-        </div>
-
-        <div class="menu-grid">
-          <!-- 1: Get MCP -->
-          <div class="action-card" id="card-get-mcp">
-            <div>
-              <div class="icon-box">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6M12 16v6M4.93 4.93l4.24 4.24M14.83 14.83l4.24 4.24M2 12h6M16 12h6M4.93 19.07l4.24-4.24M14.83 9.17l4.24-4.24"/></svg>
-              </div>
-              <div class="action-title">Get MCP</div>
-              <div class="action-desc">Claude AI uchun shaxsiy ulash manzilini (Custom Connector URL) olish va sozlash.</div>
-            </div>
-            <div class="action-link">
-              <span>MCP URL ko'rish</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </div>
-          </div>
-
-          <!-- 2: Go Shell -->
-          <div class="action-card featured" id="card-go-shell">
-            <div class="card-badge">FULLSCREEN</div>
-            <div>
-              <div class="icon-box">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-              </div>
-              <div class="action-title">Go Shell</div>
-              <div class="action-desc">Kompyuteringizdagi bash shell'ni bevosita ochish. Telefon va kompyuterdan to'liq foydalanish imkoni.</div>
-            </div>
-            <div class="action-link">
-              <span>Shellga kirish</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      <div>
+        <button type="button" class="host-link" id="btn-toggle-host">⚙ WebSocket / Tunnel host sozlash</button>
+        <div class="host-drawer" id="host-drawer">
+          <div class="field" style="margin-bottom:0">
+            <label for="custom-host">WS Tunnel Host (ixtiyoriy)</label>
+            <div class="input-box">
+              <input id="custom-host" type="text" placeholder="your-domain.ngrok-free.dev" style="padding-right:12px" />
             </div>
           </div>
         </div>
       </div>
+
+      <div id="login-err" class="err-box"></div>
+
+      <button id="btn-login" class="primary-btn" type="button">
+        <span>Shellga kirish</span>
+        <span>→</span>
+      </button>
     </div>
   </div>
 
-  <!-- VIEW 3: GET MCP PAGE (#/mcp) -->
-  <div id="view-mcp" class="view-screen">
-    <div class="center-wrap">
-      <div class="card" style="width:min(100%, 540px)">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <div class="badge-wrap" style="margin-bottom:0">
-            <span class="tag">MCP</span>
-            <span>Claude Connector</span>
-          </div>
-          <button id="btn-back-menu" class="ghost" type="button">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-            <span>Orqaga</span>
-          </button>
-        </div>
-
-        <h1>Claude MCP URL</h1>
-        <p class="subtitle">Claude AI ga quyidagi manzilni Custom Connector sifatida qo'shing:</p>
-
-        <label>Maxsus Connector URL</label>
-        <div class="url-box" id="mcp-url-display">https://cmcomputer.vercel.app/mcp</div>
-
-        <div id="mcp-copied-msg" style="color:var(--green);font-size:12px;margin-top:6px;min-height:16px;font-family:var(--mono)"></div>
-
-        <button id="btn-copy-mcp" class="secondary" type="button">
-          <svg id="copy-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-          <span id="copy-btn-text">Nusxa olish</span>
-        </button>
-
-        <div class="info-list">
-          <strong>Ulash tartibi:</strong>
-          <ol>
-            <li>Claude.ai da <code>Settings</code> &rarr; <code>Connectors</code> &rarr; <code>Add custom connector</code> bo'limiga kiring.</li>
-            <li>Nusxa olingan to'liq URL manzilni kiriting.</li>
-            <li>Claude endi kompyuteringizdagi loyihalarni xavfsiz boshqara oladi.</li>
-          </ol>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- VIEW 4: GO SHELL FULLSCREEN PAGE (#/shell) -->
+  <!-- 2. UNIFIED FULLSCREEN SHELL WORKSPACE -->
   <div id="view-shell">
-    <div class="shell-topbar">
-      <div class="shell-brand">
-        <span class="status-dot" id="shell-status-dot" style="background:var(--green)"></span>
-        <span id="shell-status-text">CMC Shell</span>
-        <span style="color:#333">|</span>
-        <span id="shell-host-label" style="color:var(--cyan);font-size:11px">bash</span>
+    <!-- Top 36px Razor HUD -->
+    <header class="hud-bar">
+      <div class="hud-left">
+        <div class="status-chip" title="WebSocket ulanish holati va ping">
+          <span class="dot" id="shell-dot"></span>
+          <span id="shell-status">OFF</span>
+          <span id="shell-ping" style="color:var(--muted)">—</span>
+        </div>
+
+        <div class="session-tabs" id="session-tabs">
+          <button type="button" class="sess-tab active" data-sess="main">main</button>
+          <button type="button" class="sess-tab" data-sess="dev">dev</button>
+          <button type="button" class="sess-tab" id="btn-new-session" title="Yangi session">+</button>
+        </div>
+
+        <div class="telem-group" id="hud-telemetry">
+          <span class="telem-pill">CPU <b id="hud-cpu">—</b></span>
+          <span class="telem-pill">RAM <b id="hud-ram">—</b></span>
+          <span class="telem-pill" id="hud-bat-wrap" style="display:none">BAT <b id="hud-bat">—</b></span>
+        </div>
       </div>
 
-      <div class="shell-actions">
-        <button id="btn-fullscreen-toggle" class="shell-btn" title="Fullscreen">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      <div class="hud-right">
+        <button type="button" class="pending-badge" id="btn-pending-badge" title="Tasdiq kutayotgan MCP buyruqlar">
+          <span>⚠</span>
+          <span id="pending-count">0</span>
         </button>
-        <button id="btn-shell-reconnect" class="shell-btn" title="Qayta ulanish">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-        </button>
-        <button id="btn-shell-clear" class="shell-btn" title="Tozalash">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-        </button>
-        <button id="btn-exit-shell" class="shell-btn" style="color:var(--red);border-color:rgba(248,81,73,0.3)" title="Chiqish">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-          <span>Menu</span>
-        </button>
+
+        <button type="button" class="hud-btn" id="btn-cmd-palette" title="Command Palette (Ctrl/Cmd+K)">⌘K</button>
+        <button type="button" class="hud-btn" id="btn-upload-trigger" title="Fayl yuklash (CWD ga)">↑</button>
+        <button type="button" class="hud-btn" id="btn-toggle-deck" title="Touch klaviatura paneli">⌨</button>
+        <button type="button" class="hud-btn" id="btn-toggle-inspector" title="Telemetry, MCP URL va Audit">☰</button>
+        <button type="button" class="hud-btn danger" id="btn-logout" title="Chiqish">✕</button>
+      </div>
+    </header>
+
+    <!-- Inline MCP Danger Approval Alert -->
+    <div class="approval-banner" id="approval-banner">
+      <div class="approval-info">
+        <div class="approval-cmd" id="approval-cmd">rm -rf ...</div>
+        <div class="approval-meta" id="approval-meta">DANGEROUS · cwd: /home/muhamad</div>
+      </div>
+      <div class="approval-actions">
+        <button type="button" class="btn-approve" id="btn-banner-approve">Ruxsat berish</button>
+        <button type="button" class="btn-deny" id="btn-banner-deny">Rad etish</button>
       </div>
     </div>
 
-    <!-- Terminal Canvas Wrapper -->
-    <div id="terminal-container"></div>
+    <!-- Main Body: Terminal + Slide-over Inspector -->
+    <div class="workspace-body">
+      <div id="terminal-container"></div>
 
-    <!-- Mobile Virtual Keyboard Accessory Bar (Termux Style - ONLY on mobile) -->
-    <div class="accessory-bar" id="acc-bar">
-      <button class="acc-key accent" data-key="ESC">ESC</button>
-      <button class="acc-key accent" data-key="TAB">TAB</button>
-      <button class="acc-key modifier" id="acc-ctrl" data-mod="CTRL">CTRL</button>
-      <button class="acc-key modifier" id="acc-alt" data-mod="ALT">ALT</button>
-      
-      <!-- Arrows -->
-      <button class="acc-key" data-key="UP" title="Up Arrow">&uarr;</button>
-      <button class="acc-key" data-key="DOWN" title="Down Arrow">&darr;</button>
-      <button class="acc-key" data-key="LEFT" title="Left Arrow">&larr;</button>
-      <button class="acc-key" data-key="RIGHT" title="Right Arrow">&rarr;</button>
+      <aside class="inspector-drawer" id="inspector-drawer">
+        <div class="drawer-head">
+          <span>System & MCP Control</span>
+          <button type="button" class="hud-btn" id="btn-close-inspector">✕</button>
+        </div>
+        <div class="drawer-scroll">
+          <!-- MCP Connector URL inside Drawer too -->
+          <div>
+            <div class="drawer-sec-title">
+              <span>Claude MCP URL</span>
+              <button type="button" class="icon-btn" id="btn-copy-drawer-mcp" style="padding:2px 6px;font-size:10px">Copy</button>
+            </div>
+            <div class="drawer-box" style="color:var(--cyan);font-size:11px;word-break:break-all" id="drawer-mcp-url">—</div>
+          </div>
 
-      <!-- Quick Shortcuts -->
-      <button class="acc-key danger" data-key="CTRL_C">Ctrl+C</button>
-      <button class="acc-key danger" data-key="CTRL_D">Ctrl+D</button>
-      <button class="acc-key danger" data-key="CTRL_Z">Ctrl+Z</button>
-      <button class="acc-key" data-key="CTRL_L">Ctrl+L</button>
-      <button class="acc-key" data-key="CTRL_A">Ctrl+A</button>
-      <button class="acc-key" data-key="CTRL_E">Ctrl+E</button>
+          <!-- Host Telemetry -->
+          <div>
+            <div class="drawer-sec-title">
+              <span>Host Telemetry</span>
+              <span id="drawer-hostname" style="color:var(--text)">—</span>
+            </div>
+            <div class="stat-grid">
+              <div class="stat-cell">
+                <div class="stat-label">CPU</div>
+                <div class="stat-val" id="det-cpu">—</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">RAM</div>
+                <div class="stat-val" id="det-ram">—</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">DISK</div>
+                <div class="stat-val" id="det-disk">—</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">UPTIME / BAT</div>
+                <div class="stat-val" id="det-uptime">—</div>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:10.5px;color:var(--muted)" id="det-cwd">cwd: —</div>
+          </div>
 
-      <!-- Nav -->
-      <button class="acc-key" data-key="HOME">HOME</button>
-      <button class="acc-key" data-key="END">END</button>
-      <button class="acc-key" data-key="PGUP">PGUP</button>
-      <button class="acc-key" data-key="PGDN">PGDN</button>
+          <!-- Pending Approvals -->
+          <div>
+            <div class="drawer-sec-title">
+              <span>Tasdiq kutayotgan buyruqlar</span>
+            </div>
+            <div class="drawer-box" id="drawer-pending-list">
+              <div style="color:var(--muted)">Bo‘sh</div>
+            </div>
+          </div>
 
-      <!-- Shell Symbols -->
-      <button class="acc-key sym" data-key="|">|</button>
-      <button class="acc-key sym" data-key="~">~</button>
-      <button class="acc-key sym" data-key="/">/</button>
-      <button class="acc-key sym" data-key="-">-</button>
-      <button class="acc-key sym" data-key="_">_</button>
-      <button class="acc-key sym" data-key="\\">\</button>
-      <button class="acc-key sym" data-key="`">`</button>
-      <button class="acc-key sym" data-key="$">$</button>
-      <button class="acc-key sym" data-key="&">&amp;</button>
-      <button class="acc-key sym" data-key=";">;</button>
-      <button class="acc-key sym" data-key=">">&gt;</button>
-      <button class="acc-key sym" data-key="<">&lt;</button>
-      <button class="acc-key sym" data-key='"'>"</button>
-      <button class="acc-key sym" data-key="'">'</button>
+          <!-- Active Ports -->
+          <div>
+            <div class="drawer-sec-title">
+              <span>Ochiq TCP Portlar</span>
+            </div>
+            <div class="drawer-box" id="drawer-ports-list">
+              <div style="color:var(--muted)">Yuklanmoqda...</div>
+            </div>
+          </div>
+
+          <!-- Recent Audit Commands -->
+          <div>
+            <div class="drawer-sec-title">
+              <span>Oxirgi MCP Buyruqlar</span>
+            </div>
+            <div class="drawer-box" id="drawer-audit-list">
+              <div style="color:var(--muted)">Yuklanmoqda...</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 2-Tier Mobile Touch Deck -->
+    <div class="touch-deck hidden-desktop" id="touch-deck">
+      <div class="deck-row" id="deck-keys">
+        <button type="button" class="dk-btn accent" data-key="ESC">ESC</button>
+        <button type="button" class="dk-btn accent" data-key="TAB">TAB</button>
+        <button type="button" class="dk-btn mod" id="dk-ctrl">CTRL</button>
+        <button type="button" class="dk-btn mod" id="dk-alt">ALT</button>
+        <button type="button" class="dk-btn" data-key="UP">↑</button>
+        <button type="button" class="dk-btn" data-key="DOWN">↓</button>
+        <button type="button" class="dk-btn" data-key="LEFT">←</button>
+        <button type="button" class="dk-btn" data-key="RIGHT">→</button>
+        <button type="button" class="dk-btn danger" data-key="CTRL_C">^C</button>
+        <button type="button" class="dk-btn accent" data-key="PASTE">PASTE</button>
+        <button type="button" class="dk-btn" data-key="FONT_DOWN">A-</button>
+        <button type="button" class="dk-btn" data-key="FONT_UP">A+</button>
+        <button type="button" class="dk-btn" data-key="|">|</button>
+        <button type="button" class="dk-btn" data-key="~">~</button>
+        <button type="button" class="dk-btn" data-key="/">/</button>
+        <button type="button" class="dk-btn" data-key="-">-</button>
+        <button type="button" class="dk-btn" data-key="_">_</button>
+        <button type="button" class="dk-btn" data-key="CTRL_D">^D</button>
+        <button type="button" class="dk-btn" data-key="CTRL_L">^L</button>
+      </div>
+      <div class="deck-row" id="deck-macros"></div>
     </div>
   </div>
 
-  <!-- Scripts: xterm.js + addons -->
+  <!-- Hidden file upload input -->
+  <input type="file" id="hidden-file-input" style="display:none" />
+
+  <!-- Command Palette Modal (Ctrl/Cmd+K) -->
+  <div class="palette-backdrop" id="palette-backdrop">
+    <div class="palette-box">
+      <input type="text" class="palette-input" id="palette-input" placeholder="Buyruq yoki amal qidirish..." autocomplete="off" />
+      <div class="palette-list" id="palette-list"></div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-webgl@0.18.0/lib/addon-webgl.min.js"></script>
 
   <script>
-    const DEFAULT_PUBLIC_HOST = window.location.host || "cmcomputer.vercel.app";
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
 
-    // Application State
+    const DEFAULT_PUBLIC_HOST = window.location.host || "cmcomputer.vercel.app";
+    const DEFAULT_MCP_URL = `${window.location.origin}/mcp`;
+
+    // Persistent State (localStorage so mobile tabs don't log out on suspend)
     const state = {
-      email: sessionStorage.getItem("cmc_email") || "",
-      token: sessionStorage.getItem("cmc_token") || "",
-      host: sessionStorage.getItem("cmc_host") || DEFAULT_PUBLIC_HOST,
-      wsHost: sessionStorage.getItem("cmc_ws_host") || "",
-      wsToken: sessionStorage.getItem("cmc_ws_token") || "",
-      mcpUrl: sessionStorage.getItem("cmc_mcp_url") || `${window.location.origin}/mcp`,
+      email: localStorage.getItem("cmc_email") || "",
+      token: localStorage.getItem("cmc_token") || "",
+      host: localStorage.getItem("cmc_host") || DEFAULT_PUBLIC_HOST,
+      wsHost: localStorage.getItem("cmc_ws_host") || "",
+      wsToken: localStorage.getItem("cmc_ws_token") || "",
+      mcpUrl: localStorage.getItem("cmc_mcp_url") || DEFAULT_MCP_URL,
+      activeSession: localStorage.getItem("cmc_active_session") || "main",
+      fontSize: Number(localStorage.getItem("cmc_font_size")) || (window.innerWidth < 768 ? 12 : 14),
+      macros: JSON.parse(localStorage.getItem("cmc_macros") || "null") || [
+        { label: "claude", cmd: "claude\n" },
+        { label: "git status", cmd: "git status\n" },
+        { label: "ls -la", cmd: "ls -la\n" },
+        { label: "npm run dev", cmd: "npm run dev\n" },
+        { label: "clear", cmd: "clear\n" },
+      ],
     };
 
-    // DOM Elements
-    const viewLogin = document.getElementById("view-login");
-    const viewMenu = document.getElementById("view-menu");
-    const viewMcp = document.getElementById("view-mcp");
-    const viewShell = document.getElementById("view-shell");
+    function saveState() {
+      localStorage.setItem("cmc_email", state.email);
+      localStorage.setItem("cmc_token", state.token);
+      localStorage.setItem("cmc_host", state.host);
+      localStorage.setItem("cmc_ws_host", state.wsHost);
+      localStorage.setItem("cmc_ws_token", state.wsToken);
+      localStorage.setItem("cmc_mcp_url", state.mcpUrl);
+      localStorage.setItem("cmc_active_session", state.activeSession);
+      localStorage.setItem("cmc_font_size", String(state.fontSize));
+      localStorage.setItem("cmc_macros", JSON.stringify(state.macros));
+    }
 
+    // Elements
+    const viewLogin = document.getElementById("view-login");
+    const viewShell = document.getElementById("view-shell");
+    const loginMcpUrlEl = document.getElementById("login-mcp-url");
+    const btnCopyLoginMcp = document.getElementById("btn-copy-login-mcp");
+    const loginHostBadge = document.getElementById("login-host-badge");
     const emailInput = document.getElementById("login-email");
     const passInput = document.getElementById("login-pass");
     const customHostInput = document.getElementById("custom-host");
@@ -913,133 +1097,126 @@
     const loginErr = document.getElementById("login-err");
     const btnTogglePass = document.getElementById("btn-toggle-pass");
     const btnToggleHost = document.getElementById("btn-toggle-host");
-    const hostSettingsPanel = document.getElementById("host-settings-panel");
+    const hostDrawer = document.getElementById("host-drawer");
 
-    const btnLogout = document.getElementById("btn-logout");
-    const cardGetMcp = document.getElementById("card-get-mcp");
-    const cardGoShell = document.getElementById("card-go-shell");
-    const menuStatusPill = document.getElementById("menu-status-pill");
-    const menuStatusText = document.getElementById("menu-status-text");
+    const shellDot = document.getElementById("shell-dot");
+    const shellStatus = document.getElementById("shell-status");
+    const shellPing = document.getElementById("shell-ping");
+    const sessionTabsEl = document.getElementById("session-tabs");
+    const btnPendingBadge = document.getElementById("btn-pending-badge");
+    const pendingCountEl = document.getElementById("pending-count");
+    const approvalBanner = document.getElementById("approval-banner");
+    const approvalCmdEl = document.getElementById("approval-cmd");
+    const approvalMetaEl = document.getElementById("approval-meta");
+    const btnBannerApprove = document.getElementById("btn-banner-approve");
+    const btnBannerDeny = document.getElementById("btn-banner-deny");
 
-    const mcpUrlDisplay = document.getElementById("mcp-url-display");
-    const btnCopyMcp = document.getElementById("btn-copy-mcp");
-    const copyBtnText = document.getElementById("copy-btn-text");
-    const copyBtnIcon = document.getElementById("copy-btn-icon");
-    const mcpCopiedMsg = document.getElementById("mcp-copied-msg");
-    const btnBackMenu = document.getElementById("btn-back-menu");
+    const inspectorDrawer = document.getElementById("inspector-drawer");
+    const drawerMcpUrl = document.getElementById("drawer-mcp-url");
+    const touchDeck = document.getElementById("touch-deck");
+    const deckMacros = document.getElementById("deck-macros");
+    const dkCtrl = document.getElementById("dk-ctrl");
+    const dkAlt = document.getElementById("dk-alt");
+    const hiddenFileInput = document.getElementById("hidden-file-input");
 
-    const btnExitShell = document.getElementById("btn-exit-shell");
-    const btnFullscreenToggle = document.getElementById("btn-fullscreen-toggle");
-    const btnShellReconnect = document.getElementById("btn-shell-reconnect");
-    const btnShellClear = document.getElementById("btn-shell-clear");
-    const shellStatusDot = document.getElementById("shell-status-dot");
-    const shellStatusText = document.getElementById("shell-status-text");
-    const shellHostLabel = document.getElementById("shell-host-label");
-    const accCtrlBtn = document.getElementById("acc-ctrl");
-    const accAltBtn = document.getElementById("acc-alt");
+    const paletteBackdrop = document.getElementById("palette-backdrop");
+    const paletteInput = document.getElementById("palette-input");
+    const paletteList = document.getElementById("palette-list");
 
-    customHostInput.value = state.wsHost || "";
+    loginMcpUrlEl.textContent = state.mcpUrl;
+    loginHostBadge.textContent = state.host;
+    emailInput.value = state.email;
+    customHostInput.value = state.wsHost;
 
-    function escapeHtml(str) {
-      return String(str || "").replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
     }
 
-    // --- REAL SPA HASH ROUTING ---
-    function navigateTo(hash) {
-      if (location.hash !== hash) {
-        location.hash = hash;
-      } else {
-        renderRoute();
-      }
+    function fmtBytes(b) {
+      if (!b || b <= 0) return "0B";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      const i = Math.min(units.length - 1, Math.floor(Math.log(b) / Math.log(1024)));
+      return (b / Math.pow(1024, i)).toFixed(i >= 2 ? 1 : 0) + units[i];
     }
 
-    function renderRoute() {
-      const hash = location.hash || "#/login";
-      const hasAuth = Boolean(state.token);
-
-      if (!hasAuth && hash !== "#/login") {
-        location.hash = "#/login";
-        return;
-      }
-
-      [viewLogin, viewMenu, viewMcp, viewShell].forEach((el) => el.classList.remove("active"));
-
-      switch (hash) {
-        case "#/menu":
-          if (ws) { try { ws.close(); } catch {} ws = null; }
-          viewMenu.classList.add("active");
-          break;
-
-        case "#/mcp":
-          if (ws) { try { ws.close(); } catch {} ws = null; }
-          mcpUrlDisplay.textContent = state.mcpUrl || `https://${state.host}/mcp`;
-          mcpCopiedMsg.textContent = "";
-          viewMcp.classList.add("active");
-          break;
-
-        case "#/shell":
-          viewShell.classList.add("active");
-          startShell();
-          break;
-
-        case "#/login":
-        default:
-          if (hasAuth) {
-            location.hash = "#/menu";
-            return;
-          }
-          if (ws) { try { ws.close(); } catch {} ws = null; }
-          viewLogin.classList.add("active");
-          break;
-      }
+    function fmtUptime(sec) {
+      if (!sec) return "—";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return h > 0 ? `${h}h ${m}m` : `${m}m`;
     }
 
-    window.addEventListener("hashchange", renderRoute);
+    // Copy MCP URL directly from Login or Inspector
+    async function copyTextFeedback(btn, text) {
+      const orig = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied ✓";
+        btn.style.color = "var(--green)";
+        btn.style.borderColor = "var(--green)";
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.style.color = "";
+          btn.style.borderColor = "";
+        }, 1800);
+      } catch {}
+    }
 
-    // Toggle password visibility
+    btnCopyLoginMcp.addEventListener("click", () => copyTextFeedback(btnCopyLoginMcp, loginMcpUrlEl.textContent));
+    document.getElementById("btn-copy-drawer-mcp").addEventListener("click", (e) => {
+      copyTextFeedback(e.currentTarget, drawerMcpUrl.textContent);
+    });
+
     btnTogglePass.addEventListener("click", () => {
-      const isPass = passInput.type === "password";
-      passInput.type = isPass ? "text" : "password";
+      passInput.type = passInput.type === "password" ? "text" : "password";
     });
-
-    // Toggle custom host settings
     btnToggleHost.addEventListener("click", () => {
-      hostSettingsPanel.classList.toggle("open");
+      hostDrawer.classList.toggle("open");
     });
 
-    function showLoginError(msg) {
-      if (!msg) {
-        clearLoginError();
-        return;
+    // ================= AUTH & DIRECT SHELL ROUTING =================
+    function enterShell() {
+      viewLogin.classList.remove("active");
+      viewShell.classList.add("active");
+      drawerMcpUrl.textContent = state.mcpUrl;
+      syncVisualViewport();
+      startShell(state.activeSession);
+      startSseStream();
+      refreshAllInspectorData();
+    }
+
+    function logout() {
+      localStorage.removeItem("cmc_token");
+      localStorage.removeItem("cmc_ws_token");
+      state.token = "";
+      state.wsToken = "";
+      stopSseStream();
+      if (ws) {
+        try { ws.close(); } catch {}
+        ws = null;
       }
-      loginErr.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.2" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span style="color:#fee2e2;font-weight:600">${escapeHtml(msg)}</span>`;
-      loginErr.className = "err-msg visible";
+      viewShell.classList.remove("active");
+      viewLogin.classList.add("active");
     }
 
-    function clearLoginError() {
-      loginErr.className = "err-msg";
-      loginErr.innerHTML = "";
-    }
+    document.getElementById("btn-logout").addEventListener("click", logout);
 
-    emailInput.addEventListener("input", clearLoginError);
-    passInput.addEventListener("input", clearLoginError);
-
-    // Login Handler
     async function doLogin() {
-      clearLoginError();
+      loginErr.classList.remove("visible");
       const email = emailInput.value.trim();
       const password = passInput.value;
       const customHost = customHostInput.value.trim();
 
       if (!email || !password) {
-        showLoginError("Email va parol kiritilishi shart.");
+        loginErr.textContent = "Email va parol kiritilishi shart.";
+        loginErr.classList.add("visible");
         return;
       }
 
       btnLogin.disabled = true;
-      btnLogin.innerHTML = `<span>Tekshirilmoqda...</span>`;
+      btnLogin.innerHTML = `<span>Ulanmoqda...</span>`;
 
       try {
         let res = await fetch("/api/login", {
@@ -1047,7 +1224,6 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password }),
         });
-
         if (res.status === 404 || res.status === 403) {
           res = await fetch("/api/mcp-url", {
             method: "POST",
@@ -1055,42 +1231,32 @@
             body: JSON.stringify({ email, password }),
           });
         }
-
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          showLoginError(data.error || ("Kirishda xatolik yuz berdi (HTTP " + res.status + ")"));
-          btnLogin.disabled = false;
-          btnLogin.innerHTML = `<span>Kirish</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>`;
-          return;
+          throw new Error(data.error || `Login xatosi (HTTP ${res.status})`);
         }
-
-        state.email = email;
-        state.token = data.token || password;
 
         const rawCustom = customHost.replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
         const cleanCustom = rawCustom && !rawCustom.includes("vercel.app") ? rawCustom : "";
         const apiWsHost = String(data.wsHost || "").replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
         const apiHost = String(data.host || DEFAULT_PUBLIC_HOST).replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
 
+        state.email = email;
+        state.token = data.token || password;
         state.host = cleanCustom || apiHost;
         state.wsHost = cleanCustom || apiWsHost || (!apiHost.includes("vercel.app") ? apiHost : "");
         state.wsToken = data.wsToken || data.token || password;
-        state.mcpUrl = data.mcpUrl || `${window.location.origin}/mcp`;
-
-        sessionStorage.setItem("cmc_email", state.email);
-        sessionStorage.setItem("cmc_token", state.token);
-        sessionStorage.setItem("cmc_host", state.host);
-        sessionStorage.setItem("cmc_ws_host", state.wsHost);
-        sessionStorage.setItem("cmc_ws_token", state.wsToken);
-        sessionStorage.setItem("cmc_mcp_url", state.mcpUrl);
+        state.mcpUrl = data.mcpUrl || DEFAULT_MCP_URL;
+        saveState();
 
         passInput.value = "";
-        navigateTo("#/menu");
-      } catch (e) {
-        showLoginError(e.message || "Server bilan bog'lanishda xatolik yuz berdi");
+        enterShell();
+      } catch (err) {
+        loginErr.textContent = err.message || "Serverga ulanib bo'lmadi";
+        loginErr.classList.add("visible");
       } finally {
         btnLogin.disabled = false;
-        btnLogin.innerHTML = `<span>Kirish</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>`;
+        btnLogin.innerHTML = `<span>Shellga kirish</span><span>→</span>`;
       }
     }
 
@@ -1098,100 +1264,94 @@
     emailInput.addEventListener("keydown", (e) => { if (e.key === "Enter") passInput.focus(); });
     passInput.addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
 
-    // Logout
-    btnLogout.addEventListener("click", () => {
-      sessionStorage.clear();
-      state.email = "";
-      state.token = "";
-      state.wsHost = "";
-      state.wsToken = "";
-      state.mcpUrl = `${window.location.origin}/mcp`;
-      navigateTo("#/login");
-    });
-
-    // Navigation buttons
-    cardGetMcp.addEventListener("click", () => navigateTo("#/mcp"));
-    cardGoShell.addEventListener("click", () => navigateTo("#/shell"));
-    btnBackMenu.addEventListener("click", () => navigateTo("#/menu"));
-    btnExitShell.addEventListener("click", () => navigateTo("#/menu"));
-
-    // Copy MCP URL
-    btnCopyMcp.addEventListener("click", async () => {
-      const text = mcpUrlDisplay.textContent;
-      try {
-        await navigator.clipboard.writeText(text);
-        copyBtnText.textContent = "Nusxa olindi";
-        copyBtnIcon.innerHTML = `<polyline points="20 6 9 17 4 12"/>`;
-        mcpCopiedMsg.textContent = "✓ Muvaffaqiyatli nusxalandi!";
-        setTimeout(() => {
-          copyBtnText.textContent = "Nusxa olish";
-          copyBtnIcon.innerHTML = `<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`;
-          mcpCopiedMsg.textContent = "";
-        }, 2500);
-      } catch {
-        mcpCopiedMsg.textContent = "Qo'lda belgilab nusxa oling.";
+    // Authenticated API helper
+    async function apiFetch(url, opts = {}) {
+      const headers = new Headers(opts.headers || {});
+      const tok = state.wsToken || state.token;
+      if (tok) headers.set("Authorization", `Bearer ${tok}`);
+      const res = await fetch(url, { ...opts, headers });
+      if (res.status === 401) {
+        logout();
+        throw new Error("Sessiya tugadi, qayta kiring.");
       }
-    });
+      return res;
+    }
 
-    // --- ULTRA-FAST BLAZING TERMINAL ENGINE ---
+    // ================= VISUAL VIEWPORT MOBILE KEYBOARD SYNC =================
+    function syncVisualViewport() {
+      if (!viewShell.classList.contains("active")) return;
+      const vv = window.visualViewport;
+      if (vv) {
+        viewShell.style.height = `${vv.height}px`;
+        viewShell.style.top = `${vv.offsetTop}px`;
+      } else {
+        viewShell.style.height = "100dvh";
+        viewShell.style.top = "0px";
+      }
+      resizeTerminal();
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncVisualViewport);
+      window.visualViewport.addEventListener("scroll", syncVisualViewport);
+    }
+    window.addEventListener("resize", syncVisualViewport);
+
+    // ================= XTERM.JS + PERSISTENT WEBSOCKET SHELL =================
     let term = null;
     let fitAddon = null;
     let ws = null;
+    let pingTimer = null;
     let ctrlSticky = false;
     let altSticky = false;
 
     function initTerminal() {
       if (term) return;
-
       const container = document.getElementById("terminal-container");
       term = new Terminal({
-        cursorBlink: false, // Disabling cursor blink drastically reduces CPU draw calls
+        cursorBlink: false,
         cursorStyle: "block",
-        fontFamily: "'JetBrains Mono', Menlo, Consolas, monospace",
-        fontSize: window.innerWidth < 768 ? 12 : 14,
+        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+        fontSize: state.fontSize,
         lineHeight: 1.2,
-        fastScrollModifier: "alt",
-        scrollSensitivity: 2,
-        smoothScrollDuration: 0, // 0 = instant scrolling without animation lag
-        windowsMode: false,
+        scrollback: 15000,
+        smoothScrollDuration: 0,
+        allowTransparency: false,
         theme: {
-          background: "#080a0f",
-          foreground: "#f0f3f6",
+          background: "#000000",
+          foreground: "#f4f4f5",
           cursor: "#30ff91",
+          cursorAccent: "#000000",
           selectionBackground: "rgba(48, 255, 145, 0.25)",
-          black: "#0d0e14",
-          red: "#f85149",
+          black: "#000000",
+          red: "#ff453a",
           green: "#30ff91",
-          yellow: "#e3b341",
-          blue: "#58a6ff",
-          magenta: "#bc8cff",
-          cyan: "#38bdf8",
-          white: "#b1bac4",
-          brightBlack: "#484f58",
-          brightRed: "#ff7b72",
-          brightGreen: "#56d364",
-          brightYellow: "#f59e0b",
-          brightBlue: "#79c0ff",
-          brightMagenta: "#d2a8ff",
-          brightCyan: "#56d4dd",
+          yellow: "#f59e0b",
+          blue: "#38bdf8",
+          magenta: "#c084fc",
+          cyan: "#22d3ee",
+          white: "#e4e4e7",
+          brightBlack: "#52525b",
+          brightRed: "#ff6961",
+          brightGreen: "#56f39a",
+          brightYellow: "#fbbf24",
+          brightBlue: "#7dd3fc",
+          brightMagenta: "#d8b4fe",
+          brightCyan: "#67e8f9",
           brightWhite: "#ffffff",
         },
-        scrollback: 10000,
-        allowTransparency: false, // Solid opaque background delivers maximum WebGL performance
       });
 
       fitAddon = new FitAddon.FitAddon();
       term.loadAddon(fitAddon);
       term.open(container);
 
-      // Fast hardware accelerated WebGL rendering
       try {
         const webgl = new WebglAddon.WebglAddon();
         webgl.onContextLoss(() => webgl.dispose());
         term.loadAddon(webgl);
-      } catch (e) {}
+      } catch {}
 
-      // Fast direct keystroke pipeline
       term.onData((data) => {
         let payload = data;
         if (ctrlSticky && payload.length === 1) {
@@ -1210,11 +1370,25 @@
         }
       });
 
-      window.addEventListener("resize", () => {
-        if (viewShell.classList.contains("active")) {
-          resizeTerminal();
+      // Mobile horizontal swipe gesture for cursor left/right
+      let touchStartX = 0;
+      let touchStartY = 0;
+      container.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
         }
-      });
+      }, { passive: true });
+
+      container.addEventListener("touchend", (e) => {
+        if (e.changedTouches.length === 1 && !term.hasSelection()) {
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 55 && Math.abs(dy) < 35 && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(dx > 0 ? "\x1b[C" : "\x1b[D");
+          }
+        }
+      }, { passive: true });
     }
 
     function resizeTerminal() {
@@ -1222,154 +1396,506 @@
       try {
         fitAddon.fit();
         if (ws && ws.readyState === WebSocket.OPEN) {
-          // Send resize with newline for instant PTY ioctl update
           ws.send(`\x01${term.cols},${term.rows}\n`);
         }
-      } catch (e) {}
+      } catch {}
     }
 
-    function startShell() {
+    function startShell(sessionName = "main") {
       initTerminal();
+      state.activeSession = sessionName;
+      saveState();
+      renderSessionTabs();
       setTimeout(() => {
         resizeTerminal();
-        connectWebSocket();
+        connectWebSocket(sessionName);
         term.focus();
-      }, 50);
+      }, 40);
     }
 
-    function connectWebSocket() {
-      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-        return;
+    function connectWebSocket(sessionName = "main") {
+      if (ws) {
+        try { ws.close(); } catch {}
+        ws = null;
+      }
+      if (pingTimer) {
+        clearInterval(pingTimer);
+        pingTimer = null;
       }
 
-      setShellStatus("Ulanmoqda...", false);
+      setShellStatus("SYNC", false);
       const isHttps = location.protocol === "https:";
       const wsProto = isHttps ? "wss:" : "ws:";
-      
-      let targetHost = state.wsHost || (!state.host.includes("vercel.app") ? state.host : "");
+      const targetHost = state.wsHost || (!state.host.includes("vercel.app") ? state.host : "");
       if (!targetHost) {
-        setShellStatus("Qayta kiring", false);
-        shellHostLabel.textContent = "wsHost yo'q — qayta login qiling";
+        setShellStatus("NO HOST", false);
         return;
       }
-      shellHostLabel.textContent = targetHost;
 
-      const wsTok = state.wsToken || state.token;
-      const wsUrl = `${wsProto}//${targetHost}/ws?token=${encodeURIComponent(wsTok)}&cols=${term.cols || 80}&rows=${term.rows || 24}`;
+      const tok = state.wsToken || state.token;
+      const wsUrl = `${wsProto}//${targetHost}/ws?token=${encodeURIComponent(tok)}&cols=${term.cols || 80}&rows=${term.rows || 24}&session=${encodeURIComponent(sessionName)}`;
 
-      try {
-        ws = new WebSocket(wsUrl);
-        ws.binaryType = "arraybuffer";
+      ws = new WebSocket(wsUrl);
+      ws.binaryType = "arraybuffer";
 
-        ws.onopen = () => {
-          setShellStatus("Ulangan", true);
-          resizeTerminal();
-          term.focus();
-        };
+      ws.onopen = () => {
+        setShellStatus("ON", true);
+        resizeTerminal();
+        term.focus();
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(`\x02PING:${Date.now()}`);
+          }
+        }, 4000);
+        ws.send(`\x02PING:${Date.now()}`);
+      };
 
-        ws.onmessage = (ev) => {
-          const data = typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data);
-          term.write(data);
-        };
+      ws.onmessage = (ev) => {
+        if (typeof ev.data === "string" && ev.data.startsWith("\x02PONG:")) {
+          const sent = Number(ev.data.slice(6));
+          if (sent > 0) {
+            shellPing.textContent = `${Math.max(1, Date.now() - sent)}ms`;
+          }
+          return;
+        }
+        const data = typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data);
+        term.write(data);
+      };
 
-        ws.onclose = (ev) => {
-          setShellStatus(ev.code === 1000 ? "Yopildi" : "Uzildi", false);
-        };
+      ws.onclose = () => {
+        setShellStatus("OFF", false);
+        shellPing.textContent = "—";
+        if (pingTimer) clearInterval(pingTimer);
+      };
 
-        ws.onerror = () => {
-          setShellStatus("Xatolik", false);
-        };
-      } catch (e) {
-        setShellStatus("Xatolik", false);
-      }
+      ws.onerror = () => {
+        setShellStatus("ERR", false);
+      };
     }
 
-    function setShellStatus(text, isOk) {
-      shellStatusText.textContent = text;
-      shellStatusDot.style.background = isOk ? "var(--green)" : "var(--red)";
-      shellStatusDot.style.boxShadow = isOk ? "0 0 8px var(--green)" : "none";
+    function setShellStatus(label, ok) {
+      shellStatus.textContent = label;
+      shellDot.classList.toggle("off", !ok);
     }
 
-    btnShellReconnect.addEventListener("click", () => {
-      if (ws) { try { ws.close(); } catch {} }
-      connectWebSocket();
-    });
+    // ================= SESSION TABS =================
+    let knownSessions = ["main", "dev"];
 
-    btnShellClear.addEventListener("click", () => {
-      if (term) term.clear();
-      if (ws && ws.readyState === WebSocket.OPEN) ws.send("\x0c");
-    });
+    function renderSessionTabs() {
+      const unique = Array.from(new Set(["main", "dev", state.activeSession, ...knownSessions]));
+      sessionTabsEl.innerHTML =
+        unique
+          .map(
+            (name) =>
+              `<button type="button" class="sess-tab ${name === state.activeSession ? "active" : ""}" data-sess="${esc(name)}">${esc(name)}</button>`
+          )
+          .join("") + `<button type="button" class="sess-tab" id="btn-new-session" title="Yangi session">+</button>`;
+    }
 
-    btnFullscreenToggle.addEventListener("click", () => {
-      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-        if (document.documentElement.requestFullscreen) {
-          document.documentElement.requestFullscreen().catch(() => {});
-        } else if (document.documentElement.webkitRequestFullscreen) {
-          document.documentElement.webkitRequestFullscreen();
+    sessionTabsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".sess-tab");
+      if (!btn) return;
+      if (btn.id === "btn-new-session") {
+        const name = prompt("Yangi session nomi (masalan: ai, build, logs):", `s${knownSessions.length + 1}`);
+        if (name && name.trim()) {
+          const clean = name.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
+          if (clean) {
+            knownSessions.push(clean);
+            startShell(clean);
+          }
         }
-      } else {
-        if (document.exitFullscreen) {
-          document.exitFullscreen().catch(() => {});
-        } else if (document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-        }
+        return;
       }
-      setTimeout(resizeTerminal, 150);
+      const sess = btn.dataset.sess;
+      if (sess && sess !== state.activeSession) {
+        startShell(sess);
+      }
     });
 
-    // Mobile Virtual Keyboard Accessory Bar
+    // ================= MOBILE TOUCH DECK & MACROS =================
     function toggleCtrl(forced) {
       ctrlSticky = typeof forced === "boolean" ? forced : !ctrlSticky;
-      accCtrlBtn.classList.toggle("active", ctrlSticky);
+      dkCtrl.classList.toggle("active", ctrlSticky);
     }
-
     function toggleAlt(forced) {
       altSticky = typeof forced === "boolean" ? forced : !altSticky;
-      accAltBtn.classList.toggle("active", altSticky);
+      dkAlt.classList.toggle("active", altSticky);
     }
+    dkCtrl.addEventListener("click", () => toggleCtrl());
+    dkAlt.addEventListener("click", () => toggleAlt());
 
-    accCtrlBtn.addEventListener("click", () => toggleCtrl());
-    accAltBtn.addEventListener("click", () => toggleAlt());
-
-    document.getElementById("acc-bar").addEventListener("click", (e) => {
-      const btn = e.target.closest(".acc-key");
-      if (!btn) return;
-      if (btn.id === "acc-ctrl" || btn.id === "acc-alt") return;
-
+    document.getElementById("deck-keys").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".dk-btn");
+      if (!btn || btn.id === "dk-ctrl" || btn.id === "dk-alt") return;
       const key = btn.dataset.key;
       if (!key) return;
 
-      let sendData = "";
-      switch (key) {
-        case "ESC": sendData = "\x1b"; break;
-        case "TAB": sendData = "\t"; break;
-        case "UP": sendData = "\x1b[A"; break;
-        case "DOWN": sendData = "\x1b[B"; break;
-        case "LEFT": sendData = "\x1b[D"; break;
-        case "RIGHT": sendData = "\x1b[C"; break;
-        case "HOME": sendData = "\x1b[H"; break;
-        case "END": sendData = "\x1b[F"; break;
-        case "PGUP": sendData = "\x1b[5~"; break;
-        case "PGDN": sendData = "\x1b[6~"; break;
-        case "CTRL_C": sendData = "\x03"; break;
-        case "CTRL_D": sendData = "\x04"; break;
-        case "CTRL_Z": sendData = "\x1a"; break;
-        case "CTRL_L": sendData = "\x0c"; break;
-        case "CTRL_A": sendData = "\x01"; break;
-        case "CTRL_E": sendData = "\x05"; break;
-        default:
-          sendData = key;
-          break;
+      if (key === "FONT_DOWN" || key === "FONT_UP") {
+        state.fontSize = Math.max(10, Math.min(20, state.fontSize + (key === "FONT_UP" ? 1 : -1)));
+        saveState();
+        if (term) {
+          term.options.fontSize = state.fontSize;
+          resizeTerminal();
+        }
+        return;
       }
 
-      if (sendData && ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(sendData);
+      if (key === "PASTE") {
+        try {
+          const clip = await navigator.clipboard.readText();
+          if (clip && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(clip);
+          }
+        } catch {
+          alert("Clipboard ruxsati berilmadi.");
+        }
+        if (term) term.focus();
+        return;
+      }
+
+      const map = {
+        ESC: "\x1b",
+        TAB: "\t",
+        UP: "\x1b[A",
+        DOWN: "\x1b[B",
+        LEFT: "\x1b[D",
+        RIGHT: "\x1b[C",
+        CTRL_C: "\x03",
+        CTRL_D: "\x04",
+        CTRL_L: "\x0c",
+      };
+      const payload = map[key] || key;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(payload);
       }
       if (term) term.focus();
     });
 
-    // Initialize SPA route on load
-    renderRoute();
+    function renderMacros() {
+      deckMacros.innerHTML =
+        state.macros
+          .map(
+            (m, idx) =>
+              `<button type="button" class="dk-btn macro" data-macro-idx="${idx}">${esc(m.label)}</button>`
+          )
+          .join("") + `<button type="button" class="dk-btn macro" id="btn-add-macro" title="Macro qo'shish">+ macro</button>`;
+    }
+
+    deckMacros.addEventListener("click", (e) => {
+      const btn = e.target.closest(".dk-btn");
+      if (!btn) return;
+      if (btn.id === "btn-add-macro") {
+        const label = prompt("Tugma nomi (masalan: deploy):");
+        if (!label) return;
+        const cmd = prompt("Yuboriladigan buyruq (Enter avtomatik qo'shiladi):", label);
+        if (!cmd) return;
+        state.macros.push({ label: label.trim(), cmd: cmd.endsWith("\n") ? cmd : cmd + "\n" });
+        saveState();
+        renderMacros();
+        return;
+      }
+      const idx = Number(btn.dataset.macroIdx);
+      const item = state.macros[idx];
+      if (item && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(item.cmd);
+        if (term) term.focus();
+      }
+    });
+
+    renderMacros();
+
+    document.getElementById("btn-toggle-deck").addEventListener("click", () => {
+      if (touchDeck.classList.contains("hidden-desktop")) {
+        touchDeck.classList.remove("hidden-desktop", "force-hidden");
+      } else {
+        touchDeck.classList.add("hidden-desktop", "force-hidden");
+      }
+      resizeTerminal();
+    });
+
+    // ================= REAL-TIME SSE + TELEMETRY + PENDING APPROVALS =================
+    let sseAbort = null;
+    let pendingItems = [];
+
+    function renderPendingUI() {
+      pendingCountEl.textContent = String(pendingItems.length);
+      btnPendingBadge.classList.toggle("visible", pendingItems.length > 0);
+
+      const first = pendingItems[0];
+      if (first) {
+        approvalBanner.classList.add("visible");
+        approvalBanner.dataset.id = first.id;
+        approvalCmdEl.textContent = first.command;
+        approvalMetaEl.textContent = `${String(first.riskLevel || "DANGEROUS").toUpperCase()} · cwd: ${first.cwd}${first.reason ? " · " + first.reason : ""}`;
+      } else {
+        approvalBanner.classList.remove("visible");
+        delete approvalBanner.dataset.id;
+      }
+
+      const listEl = document.getElementById("drawer-pending-list");
+      if (pendingItems.length === 0) {
+        listEl.innerHTML = `<div style="color:var(--muted)">Tasdiq kutayotgan buyruq yo‘q</div>`;
+      } else {
+        listEl.innerHTML = pendingItems
+          .map(
+            (p) => `
+          <div class="list-row">
+            <div style="color:var(--red);font-weight:700">${esc(p.command)}</div>
+            <div style="color:var(--muted);font-size:10px;margin:3px 0">${esc(p.cwd)} · ${esc(p.reason || "")}</div>
+            <div style="display:flex;gap:6px;margin-top:4px">
+              <button type="button" class="btn-approve" data-pid="${esc(p.id)}" data-act="approve">Ruxsat</button>
+              <button type="button" class="btn-deny" data-pid="${esc(p.id)}" data-act="deny">Rad etish</button>
+            </div>
+          </div>`
+          )
+          .join("");
+      }
+    }
+
+    async function resolvePending(id, action) {
+      if (!id) return;
+      try {
+        await apiFetch(`/api/pending/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+        pendingItems = pendingItems.filter((p) => p.id !== id);
+        renderPendingUI();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    btnBannerApprove.addEventListener("click", () => resolvePending(approvalBanner.dataset.id, "approve"));
+    btnBannerDeny.addEventListener("click", () => resolvePending(approvalBanner.dataset.id, "deny"));
+    document.getElementById("drawer-pending-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-pid]");
+      if (btn) resolvePending(btn.dataset.pid, btn.dataset.act);
+    });
+
+    function applyTelemetry(t) {
+      if (!t) return;
+      document.getElementById("hud-cpu").textContent = `${t.cpu?.usagePct ?? 0}%`;
+      document.getElementById("hud-ram").textContent = `${t.memory?.usagePct ?? 0}%`;
+      if (t.battery?.present && t.battery.percent !== null) {
+        document.getElementById("hud-bat-wrap").style.display = "inline-block";
+        document.getElementById("hud-bat").textContent = `${t.battery.percent}%`;
+      }
+      document.getElementById("drawer-hostname").textContent = t.hostname || "host";
+      document.getElementById("det-cpu").textContent = `${t.cpu?.usagePct ?? 0}% (${t.cpu?.cores ?? 1}c)`;
+      document.getElementById("det-ram").textContent = `${fmtBytes(t.memory?.usedBytes)} / ${fmtBytes(t.memory?.totalBytes)}`;
+      document.getElementById("det-disk").textContent = `${t.disk?.usagePct ?? 0}% (${fmtBytes(t.disk?.freeBytes)} free)`;
+      document.getElementById("det-uptime").textContent = `${fmtUptime(t.uptimeSec)}${t.battery?.present ? ` · ${t.battery.percent}%` : ""}`;
+      document.getElementById("det-cwd").textContent = `cwd: ${t.lastCwd || "—"}`;
+
+      const portsEl = document.getElementById("drawer-ports-list");
+      const ports = t.ports || [];
+      portsEl.innerHTML = ports.length
+        ? ports.map((p) => `<div class="list-row"><span style="color:var(--green)">:${p.port}</span> · ${esc(p.process)} ${p.pid ? `(pid ${p.pid})` : ""}</div>`).join("")
+        : `<div style="color:var(--muted)">Ochiq port topilmadi</div>`;
+    }
+
+    function renderAuditList(records) {
+      const el = document.getElementById("drawer-audit-list");
+      if (!records || records.length === 0) {
+        el.innerHTML = `<div style="color:var(--muted)">Hali buyruq yo‘q</div>`;
+        return;
+      }
+      el.innerHTML = records
+        .slice()
+        .reverse()
+        .slice(0, 15)
+        .map(
+          (r) => `
+        <div class="list-row">
+          <div style="color:${r.result === "success" ? "var(--text)" : "var(--red)"};word-break:break-all">${esc(r.command)}</div>
+          <div style="color:var(--muted);font-size:10px">${esc(r.result)} · ${r.durationMs}ms · ${esc(r.cwd)}</div>
+        </div>`
+        )
+        .join("");
+    }
+
+    async function refreshAllInspectorData() {
+      try {
+        const [tRes, pRes, cRes, sRes] = await Promise.all([
+          apiFetch("/api/telemetry"),
+          apiFetch("/api/pending"),
+          apiFetch("/api/commands?limit=20"),
+          apiFetch("/api/sessions"),
+        ]);
+        applyTelemetry(await tRes.json());
+        const pData = await pRes.json();
+        pendingItems = pData.pending || [];
+        renderPendingUI();
+        const cData = await cRes.json();
+        renderAuditList(cData.commands || []);
+        const sData = await sRes.json();
+        if (Array.isArray(sData.sessions) && sData.sessions.length > 0) {
+          knownSessions = sData.sessions.map((s) => s.name);
+          renderSessionTabs();
+        }
+      } catch {}
+    }
+
+    function stopSseStream() {
+      if (sseAbort) {
+        sseAbort.abort();
+        sseAbort = null;
+      }
+    }
+
+    async function startSseStream() {
+      stopSseStream();
+      const tok = state.wsToken || state.token;
+      if (!tok) return;
+      sseAbort = new AbortController();
+      try {
+        const res = await fetch(`/api/events?token=${encodeURIComponent(tok)}`, {
+          signal: sseAbort.signal,
+        });
+        if (!res.ok || !res.body) return;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const frames = buf.split("\n\n");
+          buf = frames.pop() || "";
+          for (const frame of frames) {
+            let evType = "message";
+            let dataStr = "";
+            for (const line of frame.split("\n")) {
+              if (line.startsWith("event:")) evType = line.slice(6).trim();
+              else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+            }
+            if (!dataStr) continue;
+            try {
+              const payload = JSON.parse(dataStr);
+              if (evType === "telemetry") {
+                applyTelemetry(payload);
+              } else if (evType === "pending_added") {
+                pendingItems.push(payload);
+                renderPendingUI();
+                navigator.vibrate?.([40, 30, 40]);
+              } else if (evType === "pending_resolved") {
+                pendingItems = pendingItems.filter((p) => p.id !== payload.id);
+                renderPendingUI();
+              } else if (evType === "command_logged") {
+                refreshAllInspectorData();
+              }
+            } catch {}
+          }
+        }
+      } catch {}
+    }
+
+    // ================= INSPECTOR DRAWER & FILE UPLOAD =================
+    function toggleInspector(open) {
+      const next = typeof open === "boolean" ? open : !inspectorDrawer.classList.contains("open");
+      inspectorDrawer.classList.toggle("open", next);
+      if (next) refreshAllInspectorData();
+      setTimeout(resizeTerminal, 40);
+    }
+
+    document.getElementById("btn-toggle-inspector").addEventListener("click", () => toggleInspector());
+    document.getElementById("btn-close-inspector").addEventListener("click", () => toggleInspector(false));
+    btnPendingBadge.addEventListener("click", () => toggleInspector(true));
+
+    document.getElementById("btn-upload-trigger").addEventListener("click", () => hiddenFileInput.click());
+    hiddenFileInput.addEventListener("change", async () => {
+      const file = hiddenFileInput.files?.[0];
+      if (!file) return;
+      hiddenFileInput.value = "";
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const b64 = String(reader.result || "").split(",")[1] || "";
+        try {
+          const res = await apiFetch("/api/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: file.name, contentBase64: b64 }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Yuklash xatosi");
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(`# Uploaded: ${data.path}\r`);
+          }
+          alert(`Yuklandi: ${data.path}`);
+        } catch (err) {
+          alert(err.message);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // ================= COMMAND PALETTE (Ctrl/Cmd + K) =================
+    const PALETTE_ACTIONS = [
+      { title: "Qayta ulanish (Reconnect WebSocket)", hint: "ws", run: () => connectWebSocket(state.activeSession) },
+      { title: "Terminalni tozalash (Clear)", hint: "Ctrl+L", run: () => { term?.clear(); ws?.send("\x0c"); } },
+      { title: "Claude MCP URL nusxalash", hint: "/mcp", run: () => navigator.clipboard.writeText(state.mcpUrl) },
+      { title: "System & MCP Inspector ochish/yopish", hint: "drawer", run: () => toggleInspector() },
+      { title: "Fayl yuklash (Device → Computer CWD)", hint: "upload", run: () => hiddenFileInput.click() },
+      { title: "Yangi terminal session ochish", hint: "tmux", run: () => document.getElementById("btn-new-session")?.click() },
+      { title: "Joriy sessionni yopish (Kill tmux session)", hint: "kill", run: async () => {
+        if (confirm(`'${state.activeSession}' sessionini o'chirasizmi?`)) {
+          await apiFetch(`/api/sessions/${encodeURIComponent(state.activeSession)}`, { method: "DELETE" });
+          startShell("main");
+        }
+      }},
+      { title: "Chiqish (Sign Out)", hint: "auth", run: logout },
+    ];
+
+    function openPalette() {
+      paletteBackdrop.classList.add("open");
+      paletteInput.value = "";
+      renderPalette("");
+      setTimeout(() => paletteInput.focus(), 20);
+    }
+    function closePalette() {
+      paletteBackdrop.classList.remove("open");
+      term?.focus();
+    }
+    function renderPalette(q) {
+      const query = q.trim().toLowerCase();
+      const filtered = PALETTE_ACTIONS.filter((a) => !query || a.title.toLowerCase().includes(query) || a.hint.includes(query));
+      paletteList.innerHTML = filtered
+        .map((a, i) => `<div class="palette-item ${i === 0 ? "selected" : ""}" data-idx="${PALETTE_ACTIONS.indexOf(a)}"><span>${esc(a.title)}</span><span class="palette-hint">${esc(a.hint)}</span></div>`)
+        .join("");
+    }
+
+    document.getElementById("btn-cmd-palette").addEventListener("click", openPalette);
+    paletteBackdrop.addEventListener("click", (e) => { if (e.target === paletteBackdrop) closePalette(); });
+    paletteInput.addEventListener("input", () => renderPalette(paletteInput.value));
+    paletteInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closePalette();
+      if (e.key === "Enter") {
+        const sel = paletteList.querySelector(".palette-item.selected");
+        if (sel) {
+          const act = PALETTE_ACTIONS[Number(sel.dataset.idx)];
+          closePalette();
+          act?.run();
+        }
+      }
+    });
+    paletteList.addEventListener("click", (e) => {
+      const item = e.target.closest(".palette-item");
+      if (!item) return;
+      const act = PALETTE_ACTIONS[Number(item.dataset.idx)];
+      closePalette();
+      act?.run();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (paletteBackdrop.classList.contains("open")) closePalette();
+        else if (state.token) openPalette();
+      }
+    });
+
+    // Boot directly into Terminal if already authenticated
+    if (state.token) {
+      enterShell();
+    }
   </script>
 </body>
 </html>
