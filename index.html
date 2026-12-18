@@ -1445,7 +1445,11 @@
       term.loadAddon(fitAddon);
       try {
         if (window.WebLinksAddon) {
-          term.loadAddon(new WebLinksAddon.WebLinksAddon());
+          term.loadAddon(new WebLinksAddon.WebLinksAddon((ev, uri) => {
+            if (/^https?:\/\//i.test(uri)) {
+              window.open(uri, "_blank", "noopener,noreferrer");
+            }
+          }));
         }
       } catch {}
       term.open(container);
