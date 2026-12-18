@@ -76,8 +76,29 @@ function checkPassword(inputPass, envList) {
   return false;
 }
 
+const loginAttempts = new Map();
+function checkLoginRateLimit(req, res) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const rec = loginAttempts.get(ip) || { count: 0, resetAt: now + 60_000 };
+  if (now > rec.resetAt) {
+    rec.count = 0;
+    rec.resetAt = now + 60_000;
+  }
+  rec.count += 1;
+  loginAttempts.set(ip, rec);
+  if (rec.count > 12) {
+    res.status(429).json({ ok: false, error: "Juda ko'p urinish. 1 daqiqadan keyin qayta urining." });
+    return false;
+  }
+  return true;
+}
+
 export default async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
@@ -91,6 +112,7 @@ export default async (req, res) => {
     return;
   }
 
+  if (!checkLoginRateLimit(req, res)) return;
   const { email, password } = req.body || {};
   if (!email || typeof email !== "string" || !password || typeof password !== "string") {
     res.status(400).json({ error: "Email va parol kiritilishi shart" });

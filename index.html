@@ -16,8 +16,8 @@
   <style>
     :root {
       --bg: #000000;
-      --surface: #050505;
-      --surface-2: #0a0a0c;
+      --surface: #000000;
+      --surface-2: #060606;
       --border: rgba(255, 255, 255, 0.08);
       --border-hover: rgba(255, 255, 255, 0.18);
       --border-active: #30ff91;
@@ -409,8 +409,8 @@
       height: 24px;
       padding: 0 9px;
       border-radius: 7px;
-      background: #14151e;
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.09);
       font-family: var(--mono);
       font-size: 11px;
       font-weight: 600;
@@ -969,7 +969,7 @@
             <span id="hud-bat">—</span>
           </span>
           <span class="wb-pill wb-clock" title="Kompyuter Vaqti">
-            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2" stroke="#14151e" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2" stroke="#000000" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
             <span id="hud-clock">--:--</span>
           </span>
         </div>
@@ -1121,6 +1121,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-webgl@0.18.0/lib/addon-webgl.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-web-links@0.11.0/lib/addon-web-links.min.js"></script>
 
   <script>
     if ("serviceWorker" in navigator) {
@@ -1404,42 +1405,49 @@
       term = new Terminal({
         cursorBlink: false,
         cursorStyle: "block",
-        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+        fontFamily: "'JetBrainsMono Nerd Font Mono', 'JetBrainsMono Nerd Font', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
         fontSize: state.fontSize,
-        lineHeight: 1.2,
+        lineHeight: 1.18,
         scrollback: 50000,
         scrollOnUserInput: true,
         rightClickSelectsWord: true,
         macOptionIsMeta: true,
+        allowProposedApi: true,
         smoothScrollDuration: 0,
         allowTransparency: false,
         theme: {
           background: "#000000",
-          foreground: "#f4f4f5",
-          cursor: "#30ff91",
+          foreground: "#ededed",
+          cursor: "#ffffff",
           cursorAccent: "#000000",
-          selectionBackground: "rgba(48, 255, 145, 0.25)",
+          selectionBackground: "#282828",
+          selectionForeground: "#ffffff",
           black: "#000000",
-          red: "#ff453a",
-          green: "#30ff91",
-          yellow: "#f59e0b",
-          blue: "#38bdf8",
+          red: "#ef5350",
+          green: "#4ade80",
+          yellow: "#facc15",
+          blue: "#60a5fa",
           magenta: "#c084fc",
-          cyan: "#22d3ee",
-          white: "#e4e4e7",
-          brightBlack: "#52525b",
-          brightRed: "#ff6961",
-          brightGreen: "#56f39a",
-          brightYellow: "#fbbf24",
-          brightBlue: "#7dd3fc",
-          brightMagenta: "#d8b4fe",
-          brightCyan: "#67e8f9",
+          cyan: "#38bdf8",
+          white: "#ededed",
+          brightBlack: "#3f3f46",
+          brightRed: "#f87171",
+          brightGreen: "#86efac",
+          brightYellow: "#fde047",
+          brightBlue: "#93c5fd",
+          brightMagenta: "#e879f9",
+          brightCyan: "#7dd3fc",
           brightWhite: "#ffffff",
         },
       });
 
       fitAddon = new FitAddon.FitAddon();
       term.loadAddon(fitAddon);
+      try {
+        if (window.WebLinksAddon) {
+          term.loadAddon(new WebLinksAddon.WebLinksAddon());
+        }
+      } catch {}
       term.open(container);
 
       try {
@@ -1499,7 +1507,20 @@
           term.scrollPages(1);
           return false;
         }
+        // Alacritty/Kitty Shift+Enter CSI-u sequence (multiline prompt in Claude Code / fish / vim)
+        if (ev.shiftKey && ev.key === "Enter") {
+          if (ws && ws.readyState === WebSocket.OPEN) ws.send("\x1b[13;2u");
+          return false;
+        }
         return true;
+      });
+
+      // Kitty-style copy_on_select on mouse release
+      container.addEventListener("mouseup", () => {
+        if (term && term.hasSelection()) {
+          const sel = term.getSelection();
+          if (sel) navigator.clipboard?.writeText(sel).catch(() => {});
+        }
       });
 
       // Right-click: copy selection if present, otherwise paste from clipboard (just like Alacritty/Windows Terminal)
