@@ -2,6 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": false,
   "trailingSlash": false,
+  "functions": {
+    "api/mcp.js": {
+      "maxDuration": 60
+    }
+  },
   "rewrites": [
     { "source": "/.well-known/oauth-protected-resource", "destination": "/api/oauth?action=protected-resource" },
     { "source": "/.well-known/oauth-protected-resource/(.*)", "destination": "/api/oauth?action=protected-resource" },

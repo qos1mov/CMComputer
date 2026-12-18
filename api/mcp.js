@@ -51,6 +51,76 @@ function getOrigin(req) {
   return `${proto}://${host}`;
 }
 
+function getRelayTarget() {
+  const rawUrl = String(process.env.CMC_RELAY_URL || process.env.NGROK_DOMAIN || "").trim();
+  if (!rawUrl) return null;
+  const base = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+  const url = base.endsWith("/mcp") ? base : `${base.replace(/\/+$/, "")}/mcp`;
+  const token = String(
+    process.env.CMC_RELAY_TOKEN ||
+    process.env.ACCESS_TOKEN ||
+    process.env.CMC_TOKEN ||
+    process.env.MCP_TOKEN ||
+    ""
+  ).trim();
+  if (!token) return null;
+  return { url, token };
+}
+
+function parseRpcText(contentType, text) {
+  const ct = String(contentType || "");
+  if (ct.includes("text/event-stream") || String(text).trimStart().startsWith("event:") || String(text).trimStart().startsWith("data:")) {
+    const msgs = [];
+    for (const line of String(text || "").split(/\r?\n/)) {
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        msgs.push(JSON.parse(payload));
+      } catch {}
+    }
+    return msgs.find((m) => m && (m.result !== undefined || m.error !== undefined)) || msgs.at(-1) || null;
+  }
+  const trimmed = String(text || "").trim();
+  return trimmed ? JSON.parse(trimmed) : null;
+}
+
+async function relayToLocalDaemon(target, rpcBody, timeoutMs = 45000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const upstream = await fetch(target.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${target.token}`,
+        "ngrok-skip-browser-warning": "1",
+        "User-Agent": "cmc-vercel-relay/1.0",
+      },
+      body: JSON.stringify(rpcBody),
+      signal: controller.signal,
+    });
+    const text = await upstream.text();
+    const parsed = parseRpcText(upstream.headers.get("content-type"), text);
+    if (!upstream.ok && !parsed) {
+      return {
+        ok: false,
+        error: `Local CMComputer daemon HTTP ${upstream.status}: ${text.slice(0, 180)}`,
+      };
+    }
+    if (!parsed || typeof parsed !== "object") {
+      return { ok: false, error: "Local CMComputer daemon returned empty or invalid JSON-RPC response" };
+    }
+    return { ok: true, rpc: { ...parsed, id: rpcBody.id ?? parsed.id ?? null } };
+  } catch (err) {
+    const msg = err?.name === "AbortError" ? "Local CMComputer daemon relay timed out" : (err?.message || "Relay failed");
+    return { ok: false, error: msg };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -110,7 +180,15 @@ export default async function handler(req, res) {
   if (method === "ping") {
     return res.status(200).json({ jsonrpc: "2.0", id, result: {} });
   }
+  const relay = getRelayTarget();
+
   if (method === "tools/list") {
+    if (relay) {
+      const relayed = await relayToLocalDaemon(relay, body, 6000);
+      if (relayed.ok && relayed.rpc?.result?.tools) {
+        return res.status(200).json(relayed.rpc);
+      }
+    }
     return res.status(200).json({
       jsonrpc: "2.0",
       id,
@@ -134,6 +212,19 @@ export default async function handler(req, res) {
       },
     });
   }
+
+  if (relay) {
+    const relayed = await relayToLocalDaemon(relay, body, 45000);
+    if (relayed.ok) {
+      return res.status(200).json(relayed.rpc);
+    }
+    return res.status(200).json({
+      jsonrpc: "2.0",
+      id,
+      error: { code: -32000, message: `[CMComputer Relay] ${relayed.error}` },
+    });
+  }
+
   return res.status(200).json({
     jsonrpc: "2.0",
     id,

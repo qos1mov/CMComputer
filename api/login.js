@@ -136,9 +136,16 @@ export default async (req, res) => {
   const proto = String(req.headers["x-forwarded-proto"] || (cleanHost.startsWith("localhost") || cleanHost.startsWith("127.0.0.1") ? "http" : "https")).split(",")[0].trim();
   const mcpUrl = `${proto}://${cleanHost}/mcp`;
 
+  const rawWsHost = process.env.NGROK_DOMAIN || process.env.CMC_WS_HOST || "satisfy-endurance-mooned.ngrok-free.dev";
+  const wsHost = cleanVal(rawWsHost).replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
+  const wsToken = cleanVal(process.env.CMC_RELAY_TOKEN || process.env.CMC_TOKEN || process.env.ACCESS_TOKEN || process.env.MCP_TOKEN || "");
+
   res.status(200).json({
     ok: true,
     host: cleanHost,
+    wsHost,
+    wsToken,
+    token: wsToken,
     oauth: true,
     mcpUrl,
     url: mcpUrl,

@@ -895,6 +895,8 @@
       email: sessionStorage.getItem("cmc_email") || "",
       token: sessionStorage.getItem("cmc_token") || "",
       host: sessionStorage.getItem("cmc_host") || DEFAULT_PUBLIC_HOST,
+      wsHost: sessionStorage.getItem("cmc_ws_host") || "",
+      wsToken: sessionStorage.getItem("cmc_ws_token") || "",
       mcpUrl: sessionStorage.getItem("cmc_mcp_url") || `${window.location.origin}/mcp`,
     };
 
@@ -936,7 +938,7 @@
     const accCtrlBtn = document.getElementById("acc-ctrl");
     const accAltBtn = document.getElementById("acc-alt");
 
-    customHostInput.value = state.host;
+    customHostInput.value = state.wsHost || "";
 
     function escapeHtml(str) {
       return String(str || "").replace(/[&<>"']/g, (m) => ({
@@ -1064,17 +1066,22 @@
 
         state.email = email;
         state.token = data.token || password;
-        
-        let targetHost = customHost || data.host;
-        if (!targetHost || targetHost.includes("vercel.app")) {
-          targetHost = DEFAULT_PUBLIC_HOST;
-        }
-        state.host = targetHost.replace(/^https?:\/\//, "").replace(/\/$/, "");
-        state.mcpUrl = data.mcpUrl || `https://${state.host}/mcp`;
+
+        const rawCustom = customHost.replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
+        const cleanCustom = rawCustom && !rawCustom.includes("vercel.app") ? rawCustom : "";
+        const apiWsHost = String(data.wsHost || "").replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
+        const apiHost = String(data.host || DEFAULT_PUBLIC_HOST).replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
+
+        state.host = cleanCustom || apiHost;
+        state.wsHost = cleanCustom || apiWsHost || (!apiHost.includes("vercel.app") ? apiHost : "");
+        state.wsToken = data.wsToken || data.token || password;
+        state.mcpUrl = data.mcpUrl || `${window.location.origin}/mcp`;
 
         sessionStorage.setItem("cmc_email", state.email);
         sessionStorage.setItem("cmc_token", state.token);
         sessionStorage.setItem("cmc_host", state.host);
+        sessionStorage.setItem("cmc_ws_host", state.wsHost);
+        sessionStorage.setItem("cmc_ws_token", state.wsToken);
         sessionStorage.setItem("cmc_mcp_url", state.mcpUrl);
 
         passInput.value = "";
@@ -1096,6 +1103,8 @@
       sessionStorage.clear();
       state.email = "";
       state.token = "";
+      state.wsHost = "";
+      state.wsToken = "";
       state.mcpUrl = `${window.location.origin}/mcp`;
       navigateTo("#/login");
     });
@@ -1237,13 +1246,16 @@
       const isHttps = location.protocol === "https:";
       const wsProto = isHttps ? "wss:" : "ws:";
       
-      let targetHost = state.host || DEFAULT_PUBLIC_HOST;
-      if (targetHost.includes("vercel.app")) {
-        targetHost = DEFAULT_PUBLIC_HOST;
+      let targetHost = state.wsHost || (!state.host.includes("vercel.app") ? state.host : "");
+      if (!targetHost) {
+        setShellStatus("Qayta kiring", false);
+        shellHostLabel.textContent = "wsHost yo'q — qayta login qiling";
+        return;
       }
       shellHostLabel.textContent = targetHost;
 
-      const wsUrl = `${wsProto}//${targetHost}/ws?token=${encodeURIComponent(state.token)}&cols=${term.cols || 80}&rows=${term.rows || 24}`;
+      const wsTok = state.wsToken || state.token;
+      const wsUrl = `${wsProto}//${targetHost}/ws?token=${encodeURIComponent(wsTok)}&cols=${term.cols || 80}&rows=${term.rows || 24}`;
 
       try {
         ws = new WebSocket(wsUrl);
