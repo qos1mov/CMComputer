@@ -35,7 +35,7 @@ def configure_tmux_session(tmux_bin, sess_name):
     opts = [
         ["set-option", "-t", sess_name, "status", "off"],
         ["set-option", "-t", sess_name, "mouse", "on"],
-        ["set-option", "-t", sess_name, "history-limit", "20000"],
+        ["set-option", "-t", sess_name, "history-limit", "50000"],
         ["set-option", "-t", sess_name, "escape-time", "0"],
         ["set-option", "-t", sess_name, "focus-events", "on"],
     ]
