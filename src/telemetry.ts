@@ -51,6 +51,15 @@ export interface HostTelemetry {
     percent: number | null;
     status: string | null;
   };
+  wifi: {
+    connected: boolean;
+    percent: number | null;
+    ssid: string | null;
+  };
+  volume: {
+    percent: number | null;
+    muted: boolean;
+  };
   lastCwd: string;
   ports: ListeningPort[];
 }
@@ -190,12 +199,48 @@ export async function getListeningPorts(): Promise<ListeningPort[]> {
   }
 }
 
+async function getWifiStats(): Promise<HostTelemetry["wifi"]> {
+  try {
+    const raw = await readFile("/proc/net/wireless", "utf8");
+    const line = raw.split("\n").slice(2).find((l) => l.trim());
+    if (line) {
+      const parts = line.trim().split(/\s+/);
+      const link = parseFloat(parts[2] || "0");
+      const pct = Math.max(0, Math.min(100, Math.round((link / 70) * 100)));
+      return { connected: true, percent: pct, ssid: parts[0].replace(/:$/, "") };
+    }
+  } catch {}
+  return { connected: false, percent: null, ssid: null };
+}
+
+async function getVolumeStats(): Promise<HostTelemetry["volume"]> {
+  try {
+    const { stdout } = await execFileAsync("wpctl", ["get-volume", "@DEFAULT_AUDIO_SINK@"], { timeout: 600, env: { ...process.env, XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}` } });
+    const m = /Volume:\s*([0-9.]+)/.exec(stdout);
+    if (m) {
+      return {
+        percent: Math.round(parseFloat(m[1]) * 100),
+        muted: stdout.includes("[MUTED]"),
+      };
+    }
+  } catch {
+    try {
+      const { stdout } = await execFileAsync("pactl", ["get-sink-volume", "@DEFAULT_SINK@"], { timeout: 600 });
+      const m = /(\d+)%/.exec(stdout);
+      if (m) return { percent: Number(m[1]), muted: false };
+    } catch {}
+  }
+  return { percent: null, muted: false };
+}
+
 export async function collectTelemetry(): Promise<HostTelemetry> {
-  const [cpuUsagePct, memory, disk, battery, ports] = await Promise.all([
+  const [cpuUsagePct, memory, disk, battery, wifi, volume, ports] = await Promise.all([
     getCpuUsagePct(),
     getMemoryStats(),
     getDiskStats(),
     getBatteryStats(),
+    getWifiStats(),
+    getVolumeStats(),
     getListeningPorts(),
   ]);
 
@@ -215,6 +260,8 @@ export async function collectTelemetry(): Promise<HostTelemetry> {
     memory,
     disk,
     battery,
+    wifi,
+    volume,
     lastCwd: getLastCwd(),
     ports,
   };

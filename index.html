@@ -394,29 +394,45 @@
       background: var(--green-dim);
     }
 
-    /* Telemetry Micro-Pills */
+    /* Waybar-style Capsule Status Pills */
     .telem-group {
-      display: none;
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
-      color: var(--muted);
-      font-size: 10.5px;
+      gap: 5px;
       white-space: nowrap;
+      flex-shrink: 0;
     }
-    @media (min-width: 720px) {
-      .telem-group {
-        display: inline-flex;
-      }
-    }
-    .telem-pill {
-      padding: 2px 6px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--surface);
-    }
-    .telem-pill b {
-      color: var(--text);
+    .wb-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 7px;
+      background: #14151e;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: var(--mono);
+      font-size: 11px;
       font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .wb-pill svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+    .wb-wifi  { color: #7aa2f7; }
+    .wb-cpu   { color: #e09f7d; }
+    .wb-ram   { color: #9ece6a; }
+    .wb-vol   { color: #7aa2f7; }
+    .wb-bat   { color: #cdd6f4; }
+    .wb-clock { color: #bb9af7; }
+    @media (max-width: 640px) {
+      .wb-pill { padding: 0 6px; gap: 4px; font-size: 10px; height: 22px; }
+      .wb-pill svg { width: 11px; height: 11px; }
     }
 
     .hud-right {
@@ -892,9 +908,30 @@
         </div>
 
         <div class="telem-group" id="hud-telemetry">
-          <span class="telem-pill">CPU <b id="hud-cpu">—</b></span>
-          <span class="telem-pill">RAM <b id="hud-ram">—</b></span>
-          <span class="telem-pill" id="hud-bat-wrap" style="display:none">BAT <b id="hud-bat">—</b></span>
+          <span class="wb-pill wb-wifi" title="Wi-Fi Signal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+            <span id="hud-wifi">—</span>
+          </span>
+          <span class="wb-pill wb-cpu" title="CPU Yuklama">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+            <span id="hud-cpu">—</span>
+          </span>
+          <span class="wb-pill wb-ram" title="RAM Ishlatilishi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
+            <span id="hud-ram">—</span>
+          </span>
+          <span class="wb-pill wb-vol" title="Audio Ovoz Balandligi">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"/></svg>
+            <span id="hud-vol">—</span>
+          </span>
+          <span class="wb-pill wb-bat" id="hud-bat-wrap" title="Batareya">
+            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="4" width="10" height="18" rx="2.5"/><rect x="10" y="2" width="4" height="2" rx="1"/></svg>
+            <span id="hud-bat">—</span>
+          </span>
+          <span class="wb-pill wb-clock" title="Kompyuter Vaqti">
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2" stroke="#14151e" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+            <span id="hud-clock">--:--</span>
+          </span>
         </div>
       </div>
 
@@ -1713,13 +1750,36 @@
       if (btn) resolvePending(btn.dataset.pid, btn.dataset.act);
     });
 
+    function updateHudClock() {
+      const el = document.getElementById("hud-clock");
+      if (!el) return;
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      el.textContent = `${hh}:${mm}`;
+    }
+    updateHudClock();
+    setInterval(updateHudClock, 10000);
+
     function applyTelemetry(t) {
       if (!t) return;
-      document.getElementById("hud-cpu").textContent = `${t.cpu?.usagePct ?? 0}%`;
-      document.getElementById("hud-ram").textContent = `${t.memory?.usagePct ?? 0}%`;
+      const wifiEl = document.getElementById("hud-wifi");
+      if (wifiEl) {
+        wifiEl.textContent = t.wifi?.connected && t.wifi.percent !== null ? `${t.wifi.percent}%` : "--";
+      }
+      document.getElementById("hud-cpu").textContent = `${Math.round(t.cpu?.usagePct ?? 0)}%`;
+      const usedGb = ((t.memory?.usedBytes || 0) / (1024 ** 3)).toFixed(1);
+      document.getElementById("hud-ram").textContent = `${usedGb}G`;
+      const volEl = document.getElementById("hud-vol");
+      if (volEl) {
+        volEl.textContent = t.volume?.muted ? "0%" : (t.volume?.percent !== null && t.volume?.percent !== undefined ? `${t.volume.percent}%` : "--");
+      }
+      const batWrap = document.getElementById("hud-bat-wrap");
       if (t.battery?.present && t.battery.percent !== null) {
-        document.getElementById("hud-bat-wrap").style.display = "inline-block";
+        batWrap.style.display = "inline-flex";
         document.getElementById("hud-bat").textContent = `${t.battery.percent}%`;
+      } else if (batWrap) {
+        batWrap.style.display = "none";
       }
       document.getElementById("drawer-hostname").textContent = t.hostname || "host";
       document.getElementById("det-cpu").textContent = `${t.cpu?.usagePct ?? 0}% (${t.cpu?.cores ?? 1}c)`;
