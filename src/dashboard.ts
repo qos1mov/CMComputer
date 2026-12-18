@@ -199,7 +199,7 @@ function ensureTelemetryBroadcast(): void {
         }
       }
     } catch {}
-  }, 3000);
+  }, 1500);
   if (telemetryTimer.unref) telemetryTimer.unref();
 }
 

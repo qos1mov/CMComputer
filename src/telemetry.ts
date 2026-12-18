@@ -215,6 +215,17 @@ async function getWifiStats(): Promise<HostTelemetry["wifi"]> {
 
 async function getVolumeStats(): Promise<HostTelemetry["volume"]> {
   try {
+    let foundVol = false;
+    try {
+      const { stdout: am } = await execFileAsync("amixer", ["-c", "0", "get", "Master"], { timeout: 500 });
+      const mAm = /\[(\d+)%\]/.exec(am);
+      if (mAm) {
+        foundVol = true;
+        const muted = am.includes("[off]");
+        if ("volume" in ({})) {}
+        return { percent: Number(mAm[1]), muted };
+      }
+    } catch {}
     const { stdout } = await execFileAsync("wpctl", ["get-volume", "@DEFAULT_AUDIO_SINK@"], { timeout: 600, env: { ...process.env, XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}` } });
     const m = /Volume:\s*([0-9.]+)/.exec(stdout);
     if (m) {
