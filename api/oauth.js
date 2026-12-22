@@ -363,69 +363,70 @@ export default async function handler(req, res) {
     }
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.status(200).send(`<!doctype html>
-<html lang="uz">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>cmc /oauth/authorize</title>
+  <title>CMComputer · Authorize</title>
   <style>
-    :root{--bg:#000;--panel:#040405;--line:#16161a;--line-hi:#26262d;--fg:#d4d8e0;--muted:#6e7681;--accent:#7aa2f7;--ok:#73daca;--err:#f7768e;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;}
+    :root{--bg:#000;--panel:#070708;--line:#1c1c1e;--line-hi:#2c2c30;--fg:#f4f4f5;--muted:#71717a;--err:#f7768e;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;}
     *{box-sizing:border-box;}
-    html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:11px;-webkit-font-smoothing:antialiased;}
+    html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:11.5px;-webkit-font-smoothing:antialiased;}
     body{display:flex;flex-direction:column;}
-    header{height:28px;flex:0 0 28px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:#000;border-bottom:1px solid var(--line);}
-    .brand{display:flex;align-items:center;gap:6px;font-weight:600;}
-    .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);}
-    .muted{color:var(--muted);}
-    main{flex:1 1 auto;display:flex;align-items:center;justify-content:center;padding:8px;}
-    form{width:100%;max-width:340px;background:var(--panel);border:1px solid var(--line);}
-    .pane-head{height:26px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#000;color:var(--muted);font-size:10.5px;}
-    .pane-head strong{color:var(--fg);font-weight:600;}
-    .pane-body{padding:12px 10px;display:flex;flex-direction:column;gap:8px;}
-    .client{font-size:10.5px;color:var(--muted);border:1px solid var(--line);background:#000;padding:5px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    header{height:32px;flex:0 0 32px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#000;border-bottom:1px solid var(--line);}
+    .brand{display:flex;align-items:center;gap:7px;font-weight:600;color:var(--fg);font-size:11.5px;}
+    .dot{width:6px;height:6px;border-radius:50%;background:var(--fg);}
+    .muted{color:var(--muted);font-weight:400;}
+    main{flex:1 1 auto;display:flex;align-items:center;justify-content:center;padding:16px;}
+    form{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+    .pane-head{height:36px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#000;color:var(--muted);font-size:10.5px;}
+    .pane-head strong{color:var(--fg);font-weight:600;font-size:12px;}
+    .pane-body{padding:16px 14px;display:flex;flex-direction:column;gap:12px;}
+    .client{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:4px;background:#000;padding:7px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     .client strong{color:var(--fg);font-weight:500;}
-    label{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:10px;}
-    input{width:100%;height:28px;padding:0 8px;background:#000;border:1px solid var(--line);color:var(--fg);font-family:var(--mono);font-size:11px;outline:none;}
-    input:focus{border-color:var(--accent);}
-    .err{display:none;font-size:10.5px;color:var(--err);padding:4px 6px;border:1px solid rgba(247,118,142,0.35);background:rgba(247,118,142,0.06);}
+    label{display:flex;flex-direction:column;gap:5px;color:#a1a1aa;font-size:10.5px;text-transform:uppercase;letter-spacing:0.05em;}
+    input{width:100%;height:34px;padding:0 10px;background:#000;border:1px solid var(--line-hi);border-radius:4px;color:var(--fg);font-family:var(--mono);font-size:12px;outline:none;}
+    input:focus{border-color:#71717a;}
+    .err{display:none;font-size:11px;color:var(--err);padding:7px 9px;border:1px solid rgba(247,118,142,0.35);border-radius:4px;background:rgba(247,118,142,0.08);}
     .err.show{display:block;}
-    button{height:28px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:rgba(115,218,202,0.08);border:1px solid var(--ok);color:var(--ok);font-family:var(--mono);font-size:11px;font-weight:500;cursor:pointer;}
-    button:hover:not(:disabled){background:rgba(115,218,202,0.16);}
-    button:disabled{opacity:0.5;cursor:default;}
+    button{height:36px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;background:#f4f4f5;border:1px solid #f4f4f5;border-radius:4px;color:#000;font-family:var(--mono);font-size:12px;font-weight:600;cursor:pointer;}
+    button:hover:not(:disabled){background:#e4e4e7;border-color:#e4e4e7;}
+    button:disabled{opacity:0.6;cursor:default;}
+    .spin{display:inline-block;width:12px;height:12px;border:1.5px solid rgba(0,0,0,0.22);border-top-color:#000;border-radius:50%;animation:sp .6s linear infinite;flex-shrink:0;}
+    @keyframes sp{to{transform:rotate(360deg);}}
   </style>
 </head>
 <body>
   <header>
-    <div class="brand"><span class="dot"></span><span>cmc</span><span class="muted">/oauth/authorize</span></div>
+    <div class="brand"><span class="dot"></span><span>CMComputer</span><span class="muted">/ authorize</span></div>
     <span class="muted">oauth 2.1</span>
   </header>
   <main>
-    <form id="f" autocomplete="on">
-      <div class="pane-head"><strong>allow access</strong><span>${escHtml(scope || "mcp")}</span></div>
+    <form id="f" autocomplete="off">
+      <div class="pane-head"><strong>Authorize MCP client</strong><span>${escHtml(scope || "mcp")}</span></div>
       <div class="pane-body">
-        <div class="client">client: <strong>${escHtml(client.name)}</strong></div>
-        <label>user / email<input id="email" type="text" autocomplete="username" required autofocus /></label>
-        <label>password<input id="password" type="password" autocomplete="current-password" required /></label>
+        <div class="client">Client: <strong>${escHtml(client.name)}</strong></div>
+        <label>Email or username<input id="email" name="cmc_oauth_user" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-protonpass-ignore="true" data-1p-ignore="true" required autofocus /></label>
+        <label>Password<input id="password" name="cmc_oauth_secret" type="password" autocomplete="new-password" data-lpignore="true" data-protonpass-ignore="true" data-1p-ignore="true" required /></label>
         <div id="err" class="err"></div>
-        <button id="btn" type="submit"><span id="bt">approve &amp; connect</span><span>↵</span></button>
+        <button id="btn" type="submit"><span id="bt">Authorize &amp; Connect</span></button>
       </div>
     </form>
   </main>
   <script>
     const p=${JSON.stringify({ clientId, redirectUri, codeChallenge, codeChallengeMethod, state, scope })};
     const f=document.getElementById("f"),err=document.getElementById("err"),btn=document.getElementById("btn"),bt=document.getElementById("bt");
-    try{const e=localStorage.getItem("cmc_email");if(e)document.getElementById("email").value=e;}catch{}
+    try{localStorage.removeItem("cmc_email");}catch{}
     f.addEventListener("submit",async e=>{
-      e.preventDefault();err.classList.remove("show");btn.disabled=true;bt.textContent="authorizing...";
+      e.preventDefault();err.classList.remove("show");btn.disabled=true;bt.innerHTML='<span class="spin"></span> Authorizing...';
       try{
         const em=document.getElementById("email").value.trim(),pw=document.getElementById("password").value;
         const r=await fetch("/api/oauth/authorize-approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...p,email:em,password:pw})});
         const d=await r.json().catch(()=>({}));
-        if(!r.ok||!d.redirect_to)throw new Error(d.error||"authorization failed");
-        try{localStorage.setItem("cmc_email",em);}catch{}
+        if(!r.ok||!d.redirect_to)throw new Error(d.error||"Authorization failed");
         location.href=d.redirect_to;
       }catch(ex){
-        err.textContent=ex?.message||"failed";err.classList.add("show");btn.disabled=false;bt.textContent="approve & connect";
+        err.textContent=ex?.message||"Authorization failed";err.classList.add("show");btn.disabled=false;bt.textContent="Authorize & Connect";
       }
     });
   </script>
@@ -450,7 +451,20 @@ export default async function handler(req, res) {
     if (!client) {
       return res.status(400).json({ error: "invalid_client" });
     }
-    if (!verifyAdmin(b.email, b.password)) {
+    const rawRelay = String(process.env.CMC_RELAY_URL || process.env.NGROK_DOMAIN || "").trim();
+    if (rawRelay) {
+      const base = (/^https?:\/\//i.test(rawRelay) ? rawRelay : `https://${rawRelay}`).replace(/\/mcp\/?$/i, "").replace(/\/+$/, "");
+      try {
+        const up = await fetch(`${base}/api/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "1" },
+          body: JSON.stringify({ email: String(b.email || ""), password: String(b.password || "") }),
+        });
+        if (!up.ok) return res.status(401).json({ error: "access_denied" });
+      } catch {
+        return res.status(502).json({ error: "host_offline" });
+      }
+    } else if (!verifyAdmin(b.email, b.password)) {
       return res.status(401).json({ error: "access_denied" });
     }
     const code = `cmc_code_${signPayload({

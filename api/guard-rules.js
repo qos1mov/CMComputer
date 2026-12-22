@@ -41,8 +41,19 @@ function isAuthorized(req) {
     const p = verifyPayload(token.slice("cmc_at_".length));
     return Boolean(p && p.typ === "access" && typeof p.exp === "number" && p.exp > Date.now());
   }
-  const staticTokens = [process.env.ACCESS_TOKEN, process.env.CMC_TOKEN, process.env.MCP_TOKEN].filter(Boolean);
+  const staticTokens = [
+    process.env.CMC_RELAY_TOKEN,
+    process.env.ACCESS_TOKEN,
+    process.env.CMC_TOKEN,
+    process.env.MCP_TOKEN,
+  ].filter(Boolean);
   return staticTokens.some((t) => safeEqual(token, String(t).trim()));
+}
+
+function getCallerBearer(req) {
+  const auth = String(req.headers["authorization"] || "").trim();
+  const m = /^Bearer\s+(.+)$/i.exec(auth);
+  return m ? m[1].trim() : "";
 }
 
 function getRelayBase() {
@@ -71,7 +82,9 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.status(204).end();
 
-  if (!isAuthorized(req)) return res.status(401).json({ error: "Unauthorized" });
+  const callerToken = getCallerBearer(req);
+  if (!callerToken) return res.status(401).json({ error: "Unauthorized" });
+  const vercelAuthorized = isAuthorized(req);
 
   const relay = getRelayBase();
   if (!relay) return res.status(503).json({ error: "Relay not configured" });
@@ -84,7 +97,7 @@ export default async function handler(req, res) {
     const opts = {
       method: req.method,
       headers: {
-        Authorization: `Bearer ${relay.token}`,
+        Authorization: `Bearer ${vercelAuthorized ? relay.token : callerToken}`,
         "Content-Type": "application/json",
         "ngrok-skip-browser-warning": "1",
       },

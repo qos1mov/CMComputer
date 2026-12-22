@@ -511,6 +511,21 @@
       background: #000000; color: #d4d8e0; font-family: var(--mono); font-size: 11px;
       overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
     }
+    /* === GLOBAL LOADING SPINNER === */
+    @keyframes cmcSpin { to { transform: rotate(360deg); } }
+    .cmc-spin {
+      display: inline-block; width: 12px; height: 12px;
+      border: 1.5px solid #27272a; border-top-color: #f4f4f5;
+      border-radius: 50%; animation: cmcSpin 0.6s linear infinite;
+      flex-shrink: 0; vertical-align: middle;
+    }
+    .cmc-spin.sm { width: 10px; height: 10px; border-width: 1.4px; }
+    .cmc-spin.dark { border-color: rgba(0,0,0,0.22); border-top-color: #000000; }
+    .cmc-spin.danger { border-color: rgba(247,118,142,0.25); border-top-color: #f7768e; }
+    .cmc-loading-row {
+      display: inline-flex; align-items: center; gap: 8px;
+      color: #a1a1aa; font-size: 11px;
+    }
     /* === SETTINGS (CLASSIC MONOCHROME DEV) === */
     .set-wrap { width: 100%; max-width: 860px; margin: 0 auto; padding: 18px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
     .set-card { background: #070708; border: 1px solid #1c1c1e; border-radius: 4px; overflow: hidden; }
@@ -559,6 +574,32 @@
     .set-msg { font-size: 10.5px; color: #71717a; min-height: 14px; }
     .set-msg.err { color: #f7768e; }
     .set-msg.ok { color: #73daca; }
+    .set-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 9px 14px; border-bottom: 1px solid #16161a;
+      background: #040405; flex-wrap: wrap;
+    }
+    .set-search {
+      flex: 1 1 180px; min-width: 140px; background: #000;
+      border: 1px solid #222225; border-radius: 4px; color: #f4f4f5;
+      font-family: var(--mono); font-size: 10.5px; padding: 4px 8px; outline: none;
+    }
+    .set-search:focus { border-color: #52525b; }
+    .set-chips { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .set-chip {
+      background: transparent; border: 1px solid #222225; border-radius: 3px;
+      color: #71717a; font-family: var(--mono); font-size: 10px; padding: 3px 7px; cursor: pointer;
+    }
+    .set-chip:hover { color: #e4e4e7; border-color: #3f3f46; }
+    .set-chip.active { background: #f4f4f5; color: #000; border-color: #f4f4f5; font-weight: 600; }
+    .set-test-row { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+    .set-test-in {
+      width: 100%; background: #000; border: 1px solid #222225; border-radius: 4px;
+      color: #f4f4f5; font-family: var(--mono); font-size: 11px; padding: 7px 10px; outline: none;
+    }
+    .set-test-in:focus { border-color: #52525b; }
+    .set-test-out { font-size: 10.5px; color: #71717a; min-height: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .set-summary { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; color: #71717a; font-variant-numeric: tabular-nums; }
     @media (max-width: 680px) {
       .set-rule { flex-direction: column; align-items: flex-start; }
       .set-rule-ctrl { width: 100%; justify-content: space-between; }
@@ -1326,7 +1367,7 @@
           <div style="display:flex;align-items:center;gap:6px"><button id="dm-open-btn" class="dm-btn" type="button">danger:off</button><button id="spa-acc-notify" class="spa-notify-btn" type="button">notify</button></div>
         </div>
       </div>
-      <div id="spa-acc-list"><div class="spa-empty">loading...</div></div>
+      <div id="spa-acc-list"><div class="spa-empty"><span class="cmc-loading-row"><span class="cmc-spin"></span>Loading pending queue...</span></div></div>
     </section>
 
     <section id="spa-history-pane" class="spa-pane">
@@ -1341,7 +1382,7 @@
           <span id="spa-hist-count" style="display:inline-flex;align-items:center;padding:0 7px;color:#484f58;font-size:10px;font-variant-numeric:tabular-nums;">0</span>
         </div>
       </div>
-      <div id="spa-hist-list"><div class="spa-empty">loading...</div></div>
+      <div id="spa-hist-list"><div class="spa-empty"><span class="cmc-loading-row"><span class="cmc-spin"></span>Loading history...</span></div></div>
       <div id="spa-hist-sent" class="spa-sentinel"></div>
     </section>
     <section id="spa-settings-pane" class="spa-pane">
@@ -1373,9 +1414,35 @@
               <div class="set-card-title">Command Guard Policies</div>
               <div class="set-card-sub">Set default behavior for MCP commands when Danger Mode is off: Block immediately, require /access approval, or Allow automatically.</div>
             </div>
-            <div class="set-card-meta" id="set-rules-count">0 rules</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              <div class="set-summary" id="set-rules-count">0 rules</div>
+              <button type="button" class="set-btn ghost" id="set-reset-btn" style="padding:4px 8px;font-size:10px" title="Reset built-in rules to default policies">Reset defaults</button>
+            </div>
           </div>
-          <div id="set-rules-list"><div class="spa-empty">loading...</div></div>
+          <div class="set-toolbar">
+            <input type="text" class="set-search" id="set-search-in" placeholder="Filter rules by name, pattern, or note..." autocomplete="off" />
+            <div class="set-chips" id="set-filter-chips">
+              <button type="button" class="set-chip active" data-f="all">all</button>
+              <button type="button" class="set-chip" data-f="block">block</button>
+              <button type="button" class="set-chip" data-f="approve">approve</button>
+              <button type="button" class="set-chip" data-f="allow">allow</button>
+              <button type="button" class="set-chip" data-f="custom">custom</button>
+            </div>
+          </div>
+          <div id="set-rules-list"><div class="spa-empty"><span class="cmc-loading-row"><span class="cmc-spin"></span>Loading guard policies...</span></div></div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-card-hd">
+            <div>
+              <div class="set-card-title">Policy Tester</div>
+              <div class="set-card-sub">Dry-run any shell command against your active guard rules before running it.</div>
+            </div>
+          </div>
+          <div class="set-test-row">
+            <input type="text" class="set-test-in" id="set-test-in" placeholder="Type a command to test against active rules..." autocomplete="off" />
+            <div class="set-test-out" id="set-test-out">No command entered.</div>
+          </div>
         </div>
 
         <div class="set-card">
@@ -1618,7 +1685,7 @@
       }
 
       btnLogin.disabled = true;
-      btnLogin.innerHTML = `<span>Connecting...</span>`;
+      btnLogin.innerHTML = `<span class="cmc-spin sm dark"></span><span>Connecting...</span>`;
 
       try {
         let res = await fetch("/api/login", {
@@ -2317,8 +2384,11 @@
 
     window.cmcApplyShellPending = function (items) { pendingItems = window.cmcFilterPending(items); renderPendingUI(); };
     function renderPendingUI() {
-      pendingCountEl.textContent = String(pendingItems.length);
-      btnPendingBadge.classList.toggle("visible", pendingItems.length > 0);
+      const n = pendingItems.length;
+      pendingCountEl.textContent = String(n);
+      btnPendingBadge.classList.toggle("visible", n > 0);
+      const navPc = document.getElementById("nav-pcount");
+      if (navPc) navPc.textContent = n ? ` (${n})` : "";
 
       const first = pendingItems[0];
       if (first) {
@@ -2528,12 +2598,14 @@
                 if (payload && payload.id && !accDismissed.has(String(payload.id)) && !pendingItems.some((p) => p.id === payload.id)) {
                   pendingItems.push(payload);
                   renderPendingUI();
+                  if (typeof window.cmcSyncPending === "function") window.cmcSyncPending(pendingItems);
                   navigator.vibrate?.([40, 30, 40]);
                 }
               } else if (evType === "pending_resolved") {
                 if (payload && payload.id) window.cmcDismissPending(payload.id);
                 pendingItems = pendingItems.filter((p) => p.id !== payload.id);
                 renderPendingUI();
+                if (typeof window.cmcSyncPending === "function") window.cmcSyncPending(pendingItems);
               } else if (evType === "danger_mode") {
                 if (typeof window.cmcOnDangerModeEvent === "function") window.cmcOnDangerModeEvent(payload);
               } else if (evType === "command_logged") {
@@ -3109,6 +3181,8 @@
         ? Math.max(5, Math.round((Number(customVal.value) || 60) * (Number(customUnit.value) || 1)))
         : Math.max(5, Number(selPreset) || 60);
       enableBtn.disabled = true;
+      const _origDmTxt = enableBtn.textContent;
+      enableBtn.innerHTML = `<span class="cmc-spin sm danger"></span> Enabling...`;
       try {
         const r = await fetch("/api/danger-mode/enable", {
           method: "POST",
@@ -3124,6 +3198,7 @@
         errEl.style.display = "block";
       } finally {
         enableBtn.disabled = false;
+        enableBtn.textContent = _origDmTxt;
       }
     }
     enableBtn.addEventListener("click", doEnable);
@@ -3379,6 +3454,11 @@
     const countEl = document.getElementById("set-rules-count");
     const statusEl = document.getElementById("set-status-txt");
     const refreshBtn = document.getElementById("set-refresh-btn");
+    const resetBtn = document.getElementById("set-reset-btn");
+    const searchIn = document.getElementById("set-search-in");
+    const filterChips = document.getElementById("set-filter-chips");
+    const testIn = document.getElementById("set-test-in");
+    const testOut = document.getElementById("set-test-out");
     const dmBtn = document.getElementById("set-dm-btn");
     const form = document.getElementById("set-add-form");
     const inLabel = document.getElementById("set-in-label");
@@ -3390,24 +3470,70 @@
     if (!listEl) return;
 
     let rules = [];
+    let activeFilter = "all";
+    let searchTerm = "";
     const MODE_LABEL = { block: "Block", approve: "Approve", allow: "Allow" };
+    const BUILTIN_DEFAULTS = {
+      sudo: "approve", systemctl: "approve", git_push: "approve", vercel_prod: "approve",
+      rm_rf: "approve", kill_9: "approve", crontab: "approve", firewall: "approve",
+      base64_decode: "approve", remote_exec: "block"
+    };
     function tok() { try { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch { return ""; } }
     function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
     function setMsg(txt, cls) {
       msgEl.className = "set-msg" + (cls ? " " + cls : "");
       msgEl.textContent = txt || "";
     }
-    function setStatus(txt) {
-      if (statusEl) statusEl.textContent = txt || "";
+    function setStatus(html) {
+      if (statusEl) statusEl.innerHTML = html || "";
+    }
+    function spinInline(txt, cls) {
+      return `<span class="cmc-loading-row" style="font-size:10px"><span class="cmc-spin sm${cls ? " " + cls : ""}"></span>${esc(txt)}</span>`;
+    }
+
+    function evalTestCommand() {
+      if (!testIn || !testOut) return;
+      const cmd = testIn.value.trim();
+      if (!cmd) { testOut.innerHTML = "No command entered."; return; }
+      for (const r of rules) {
+        if (!r.pattern) continue;
+        let matched = false;
+        try { matched = new RegExp(r.pattern, "i").test(cmd); }
+        catch { matched = cmd.toLowerCase().includes(String(r.pattern).toLowerCase()); }
+        if (matched) {
+          const mode = (r.mode === "block" || r.mode === "allow") ? r.mode : "approve";
+          testOut.innerHTML = `Matched <strong>${esc(r.label || r.id)}</strong> <span class="set-badge mode-${mode}" style="margin-left:0">${MODE_LABEL[mode]}</span>`;
+          return;
+        }
+      }
+      testOut.innerHTML = `No guard rule matched <span class="set-badge mode-allow" style="margin-left:0">Allowed</span>`;
     }
 
     function render() {
-      countEl.textContent = rules.length + (rules.length === 1 ? " rule" : " rules");
-      if (!rules.length) {
-        listEl.innerHTML = `<div class="spa-empty">No guard rules configured.</div>`;
+      const counts = { block: 0, approve: 0, allow: 0 };
+      for (const r of rules) {
+        const m = (r.mode === "block" || r.mode === "allow") ? r.mode : "approve";
+        counts[m]++;
+      }
+      countEl.textContent = `${rules.length} rules · ${counts.block} block · ${counts.approve} approve · ${counts.allow} allow`;
+      const q = searchTerm.trim().toLowerCase();
+      const filtered = rules.filter((r) => {
+        const mode = (r.mode === "block" || r.mode === "allow") ? r.mode : "approve";
+        const isCustom = !!r.custom || String(r.id || "").startsWith("custom_");
+        if (activeFilter === "custom" && !isCustom) return false;
+        if ((activeFilter === "block" || activeFilter === "approve" || activeFilter === "allow") && mode !== activeFilter) return false;
+        if (q) {
+          const hay = `${r.label || ""} ${r.id || ""} ${r.description || ""} ${r.pattern || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="spa-empty">${rules.length ? "No rules match the current filter." : "No guard rules configured."}</div>`;
+        evalTestCommand();
         return;
       }
-      listEl.innerHTML = rules.map((r) => {
+      listEl.innerHTML = filtered.map((r) => {
         const mode = (r.mode === "block" || r.mode === "allow") ? r.mode : "approve";
         const isCustom = !!r.custom || String(r.id || "").startsWith("custom_");
         return `<div class="set-rule" data-id="${esc(r.id)}">
@@ -3430,11 +3556,16 @@
           </div>
         </div>`;
       }).join("");
+      evalTestCommand();
     }
 
     async function loadRules() {
       const t = tok(); if (!t) return;
-      setStatus("syncing...");
+      setStatus(spinInline("syncing..."));
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (!rules.length) {
+        listEl.innerHTML = `<div class="spa-empty"><span class="cmc-loading-row"><span class="cmc-spin"></span>Loading guard policies...</span></div>`;
+      }
       try {
         const res = await fetch("/api/guard-rules", {
           headers: { Authorization: "Bearer " + t },
@@ -3450,6 +3581,8 @@
         if (!rules.length) {
           listEl.innerHTML = `<div class="spa-empty">Failed to load rules: ${esc(e.message || "error")}</div>`;
         }
+      } finally {
+        if (refreshBtn) refreshBtn.disabled = false;
       }
     }
 
@@ -3465,7 +3598,7 @@
         const oldMode = prev.mode;
         prev.mode = mode;
         render();
-        setStatus("saving...");
+        setStatus(spinInline("saving..."));
         try {
           const res = await fetch("/api/guard-rules", {
             method: "POST",
@@ -3490,7 +3623,8 @@
         const id = delBtn.dataset.del;
         if (!id) return;
         delBtn.disabled = true;
-        setStatus("deleting...");
+        delBtn.innerHTML = `<span class="cmc-spin sm danger"></span>`;
+        setStatus(spinInline("deleting..."));
         try {
           const res = await fetch("/api/guard-rules/" + encodeURIComponent(id), {
             method: "DELETE",
@@ -3504,11 +3638,51 @@
           setMsg("Custom rule removed.", "ok");
         } catch (e) {
           delBtn.disabled = false;
+          delBtn.textContent = "×";
           setStatus("error");
           setMsg(e.message || "Failed to delete rule.", "err");
         }
       }
     });
+
+    resetBtn?.addEventListener("click", async () => {
+      const toReset = rules.filter((r) => !r.custom && BUILTIN_DEFAULTS[r.id] && r.mode !== BUILTIN_DEFAULTS[r.id]);
+      if (!toReset.length) { setMsg("Built-in rules are already at defaults.", "ok"); return; }
+      resetBtn.disabled = true;
+      resetBtn.innerHTML = `<span class="cmc-spin sm"></span> Resetting...`;
+      setStatus(spinInline("resetting..."));
+      try {
+        for (const r of toReset) {
+          const res = await fetch("/api/guard-rules", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok() },
+            body: JSON.stringify({ id: r.id, mode: BUILTIN_DEFAULTS[r.id] }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+          if (Array.isArray(data.rules)) rules = data.rules;
+        }
+        render();
+        setStatus("saved");
+        setMsg("Built-in rules reset to defaults.", "ok");
+      } catch (e) {
+        setStatus("error");
+        setMsg(e.message || "Failed to reset rules.", "err");
+      } finally {
+        resetBtn.disabled = false;
+        resetBtn.textContent = "Reset defaults";
+      }
+    });
+
+    searchIn?.addEventListener("input", () => { searchTerm = searchIn.value; render(); });
+    filterChips?.addEventListener("click", (ev) => {
+      const b = ev.target.closest(".set-chip[data-f]"); if (!b) return;
+      filterChips.querySelectorAll(".set-chip").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      activeFilter = b.dataset.f || "all";
+      render();
+    });
+    testIn?.addEventListener("input", evalTestCommand);
 
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
@@ -3518,7 +3692,8 @@
       const mode = inMode.value;
       if (!label || !pattern) { setMsg("Label and pattern are required.", "err"); return; }
       addBtn.disabled = true;
-      setMsg("Adding rule...", "");
+      addBtn.innerHTML = `<span class="cmc-spin sm dark"></span> Adding...`;
+      setMsg("Saving custom rule...", "");
       try {
         const res = await fetch("/api/guard-rules", {
           method: "POST",
@@ -3536,6 +3711,7 @@
         setMsg(e.message || "Failed to add rule.", "err");
       } finally {
         addBtn.disabled = false;
+        addBtn.textContent = "Add rule";
       }
     });
 
