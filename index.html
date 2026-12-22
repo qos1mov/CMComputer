@@ -1962,6 +1962,16 @@
           return;
         }
         const data = typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data);
+        // Never leave tmux's raw [server exited] text stuck on screen; auto-reconnect cleanly
+        if (typeof data === "string" && data.trim() === "[server exited]") {
+          if (!manualClose && state.token) {
+            setShellStatus("SYNC", false);
+            reconnectTimer = setTimeout(() => {
+              if (!manualClose && state.token) connectWebSocket(state.activeSession);
+            }, 1200);
+          }
+          return;
+        }
         term.write(data);
       };
 
@@ -3164,7 +3174,12 @@
           setOffline(false);
         } else if (r.status === 502 || r.status === 503 || r.status === 504 || r.status >= 520) {
           failStreak += 1;
-          setOffline(true);
+          if (failStreak >= 3) {
+            setOffline(true);
+          } else {
+            // Confirm 2-3 times quickly before showing the blocking COMPUTER OFF modal
+            setTimeout(checkHost, 1500);
+          }
         } else {
           // Any real response from host (200 OK) means computer is online
           failStreak = 0;
@@ -3172,7 +3187,11 @@
         }
       } catch {
         failStreak += 1;
-        if (failStreak >= 1) setOffline(true);
+        if (failStreak >= 3) {
+          setOffline(true);
+        } else {
+          setTimeout(checkHost, 1500);
+        }
       } finally {
         clearTimeout(timer);
         checking = false;
