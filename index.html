@@ -1962,10 +1962,17 @@
           return;
         }
         const data = typeof ev.data === "string" ? ev.data : new Uint8Array(ev.data);
-        // Never leave tmux's raw [server exited] text stuck on screen; auto-reconnect cleanly
-        if (typeof data === "string" && data.trim() === "[server exited]") {
+        // Never leave tmux's raw [server exited] text stuck on screen (string or binary frame); auto-reconnect cleanly
+        let txtCheck = "";
+        if (typeof data === "string") {
+          txtCheck = data;
+        } else if (data.byteLength <= 64) {
+          try { txtCheck = new TextDecoder().decode(data); } catch {}
+        }
+        if (txtCheck && txtCheck.includes("[server exited]")) {
           if (!manualClose && state.token) {
             setShellStatus("SYNC", false);
+            clearTimeout(reconnectTimer);
             reconnectTimer = setTimeout(() => {
               if (!manualClose && state.token) connectWebSocket(state.activeSession);
             }, 1200);
