@@ -2448,7 +2448,7 @@
     let pendingItems = [];
     const accDismissed = new Map();
     window.cmcDismissPending = function (id) {
-      if (id) accDismissed.set(String(id), Date.now() + 45000);
+      if (id) { accDismissed.set(String(id), Date.now() + 45000); try { closeNotif(id); } catch {} }
     };
     window.cmcUndismissPending = function (id) {
       if (id) accDismissed.delete(String(id));
@@ -2909,6 +2909,24 @@
         document.title = n > 0 ? `(${n}) ${base}` : base;
       }
     }
+    const activeNotifs = new Map();
+    function closeNotif(id) {
+      const key = String(id || "");
+      const n = activeNotifs.get(key);
+      if (n) {
+        try { n.close(); } catch {}
+        activeNotifs.delete(key);
+      }
+    }
+    function closeAllNotifsNotIn(list) {
+      const alive = new Set((Array.isArray(list) ? list : []).map((p) => String(p && p.id)));
+      for (const [k, n] of activeNotifs) {
+        if (!alive.has(k)) {
+          try { n.close(); } catch {}
+          activeNotifs.delete(k);
+        }
+      }
+    }
     function notifyNewPending(list) {
       if (!accFirst && typeof Notification !== "undefined" && Notification.permission === "granted") {
         for (const it of list) {
@@ -2919,6 +2937,8 @@
               tag: "cmc-" + it.id,
               requireInteraction: true,
             });
+            try { activeNotifs.set(String(it.id), n); } catch {}
+            n.onclose = () => { try { activeNotifs.delete(String(it.id)); } catch {} };
             n.onclick = () => {
               try { window.focus(); } catch {}
               if (typeof window.cmcGo === "function") window.cmcGo("access", true);
@@ -2954,7 +2974,7 @@
       accCount.style.color = list.length ? "#e0af68" : "#6e7681";
       navPcount.textContent = list.length ? ` (${list.length})` : "";
       updatePendingTitle(list.length);
-      notifyNewPending(list);
+      closeAllNotifsNotIn(list); notifyNewPending(list);
       renderAccList(list);
       return list;
     }
