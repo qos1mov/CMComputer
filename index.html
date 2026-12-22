@@ -2739,12 +2739,21 @@
     btnPendingBadge.addEventListener("click", () => { if (typeof window.cmcGo === "function") window.cmcGo("access", true); else toggleInspector(true); });
 
     const uploadBtn = document.getElementById("btn-upload-trigger");
-    uploadBtn.addEventListener("click", () => hiddenFileInput.click());
-    hiddenFileInput.addEventListener("change", async () => {
-      const file = hiddenFileInput.files?.[0];
+    function normalizeUploadName(file) {
+      const raw = String(file?.name || "").trim();
+      if (raw && raw !== "image.png" && raw !== "blob") return raw;
+      const mime = String(file?.type || "");
+      const extMap = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg", "application/pdf": "pdf", "text/plain": "txt" };
+      const ext = extMap[mime] || (raw.includes(".") ? raw.split(".").pop() : "") || "bin";
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      return `paste-${stamp}.${ext}`;
+    }
+    async function uploadFile(file) {
       if (!file) return;
-      hiddenFileInput.value = "";
-      if (file.name.startsWith(".")) {
+      const filename = normalizeUploadName(file);
+      if (filename.startsWith(".")) {
         window.cmcToast?.("Dotfiles are blocked for security.", "err");
         return;
       }
@@ -2755,33 +2764,64 @@
       uploadBtn.disabled = true;
       const origHtml = uploadBtn.innerHTML;
       uploadBtn.innerHTML = `<span class="cmc-spin sm"></span>`;
-      const reader = new FileReader();
-      reader.onerror = () => {
+      try {
+        const b64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Failed to read file."));
+          reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+          reader.readAsDataURL(file);
+        });
+        const res = await apiFetch("/api/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename,
+            contentBase64: b64,
+            session: state.activeSession || "main",
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("Upload failed (HTTP " + res.status + ")"));
+        const kb = Math.max(1, Math.round((data.size || file.size || 0) / 1024));
+        window.cmcToast?.(`Uploaded: ${data.path} (${kb} KB)`, "ok");
+      } catch (err) {
+        window.cmcToast?.(err.message || "Upload failed.", "err");
+      } finally {
         uploadBtn.disabled = false;
         uploadBtn.innerHTML = origHtml;
-        window.cmcToast?.("Failed to read selected file.", "err");
-      };
-      reader.onload = async () => {
-        const b64 = String(reader.result || "").split(",")[1] || "";
-        try {
-          const res = await apiFetch("/api/upload", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ filename: file.name, contentBase64: b64 }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || ("Upload failed (HTTP " + res.status + ")"));
-          const kb = Math.max(1, Math.round((data.size || file.size || 0) / 1024));
-          window.cmcToast?.(`Uploaded: ${data.path} (${kb} KB)`, "ok");
-        } catch (err) {
-          window.cmcToast?.(err.message || "Upload failed.", "err");
-        } finally {
-          uploadBtn.disabled = false;
-          uploadBtn.innerHTML = origHtml;
-        }
-      };
-      reader.readAsDataURL(file);
+      }
+    }
+    uploadBtn.addEventListener("click", () => hiddenFileInput.click());
+    hiddenFileInput.addEventListener("change", async () => {
+      const files = Array.from(hiddenFileInput.files || []);
+      hiddenFileInput.value = "";
+      for (const f of files) await uploadFile(f);
     });
+    document.addEventListener("paste", async (ev) => {
+      if (document.body.dataset.spa && document.body.dataset.spa !== "shell") return;
+      const target = ev.target;
+      const isXterm = target && target.classList && target.classList.contains("xterm-helper-textarea");
+      const isEditable = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (isEditable && !isXterm) return;
+      const cd = ev.clipboardData;
+      if (!cd) return;
+      const files = [];
+      if (cd.items && cd.items.length) {
+        for (const item of cd.items) {
+          if (item.kind === "file") {
+            const f = item.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+      }
+      if (!files.length && cd.files && cd.files.length) {
+        for (const f of cd.files) files.push(f);
+      }
+      if (!files.length) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      for (const f of files) await uploadFile(f);
+    }, true);
 
     // ================= COMMAND PALETTE (Ctrl/Cmd + K) =================
     const PALETTE_ACTIONS = [
