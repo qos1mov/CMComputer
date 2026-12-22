@@ -4,8 +4,12 @@
   <style>html,body{background:#000!important;}html.cmc-hide body{visibility:hidden!important;background:#000!important;}html.cmc-ok #view-login{display:none!important;}</style>
   <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}var h=document.documentElement;if(!t){h.classList.add("cmc-hide");location.replace("/login?next=/shell");}else if(location.pathname==="/"){h.classList.add("cmc-hide");location.replace("/shell");}else{h.classList.add("cmc-ok");}})();</script>
   <meta charset="utf-8" />
+  <meta name="color-scheme" content="dark" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
+  <link rel="prefetch" href="/access" />
+  <link rel="prefetch" href="/history" />
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/shell","/access","/history"]},"eagerness":"moderate"}]}</script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>CMC — Terminal & MCP</title>
@@ -315,257 +319,214 @@
       display: flex;
     }
 
-    /* Minimal Waybar-style Top HUD (Desktop / Tablet / Mobile responsive) */
+    /* Unified 28px Fixed TUI Header (matches /access and /history 1:1) */
+    @view-transition { navigation: auto; }
     .hud-bar {
-      height: 30px;
-      min-height: 30px;
-      background: rgba(10, 11, 14, 0.92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      view-transition-name: cmc-header;
+      position: relative;
+      z-index: 40;
+      height: 28px;
+      min-height: 28px;
+      background: #000000;
+      border-bottom: 1px solid #16161a;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 10px;
-      gap: 10px;
+      padding: 0 6px;
+      gap: 6px;
       flex-shrink: 0;
       font-family: var(--mono);
       font-size: 11px;
-      color: #c9d1d9;
+      color: #d4d8e0;
       overflow: hidden;
     }
-
-    .hud-left {
+    .hl, .hr {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex: 1 1 auto;
+      gap: 6px;
       min-width: 0;
-      overflow: hidden;
+      height: 28px;
     }
+    .dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #73daca;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .dot.off { background: #f7768e; }
+    .cmc-nav {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      height: 28px;
+    }
+    .cmc-nav a {
+      color: #6e7681;
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 0 7px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      border-bottom: 1px solid transparent;
+      white-space: nowrap;
+      transition: color 0.14s ease, border-color 0.14s ease;
+    }
+    .cmc-nav a:hover { color: #d4d8e0; }
+    .cmc-nav a.active { color: #d4d8e0; border-bottom-color: #7aa2f7; }
 
-    /* Flat inline status indicator (no heavy pill box) */
     .status-chip {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      height: 22px;
-      padding: 0 4px 0 0;
-      border: none;
-      background: transparent;
-      color: #e6edf3;
-      font-size: 11px;
-      font-weight: 500;
+      color: #6e7681;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
       flex-shrink: 0;
-      border-right: 1px solid rgba(255, 255, 255, 0.08);
-      padding-right: 9px;
     }
-    .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--green);
+    .hud-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
       flex-shrink: 0;
     }
-    .dot.off {
-      background: var(--red);
+    .hud-btn {
+      height: 28px;
+      padding: 0 6px;
+      background: transparent;
+      box-shadow: none;
+      color: #6e7681;
+      border: 0;
+      border-radius: 0;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      white-space: nowrap;
+      transition: color 0.14s ease, background 0.14s ease;
     }
+    .hud-btn:hover { color: #d4d8e0; background: #0b0b0e; }
+    .hud-btn.active { color: #7aa2f7; background: rgba(122, 162, 247, 0.08); }
+    .hud-btn.danger:hover { color: #f7768e; background: transparent; }
 
-    /* Hidden-Scrollbar Horizontal Scrollable Session Tabs — sleek flat underline style */
+    /* Slim 24px secondary bar (tmux sessions + subtle Waybar telemetry) */
+    .sub-bar {
+      height: 24px;
+      min-height: 24px;
+      background: #000000;
+      border-bottom: 1px solid #16161a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      gap: 8px;
+      flex-shrink: 0;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: #6e7681;
+      overflow: hidden;
+    }
     .session-tabs {
       display: flex;
       align-items: center;
-      gap: 2px;
+      gap: 0;
       flex: 1 1 auto;
       min-width: 0;
-      height: 30px;
+      height: 24px;
       overflow-x: auto;
       overflow-y: hidden;
       overscroll-behavior-x: contain;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
       -ms-overflow-style: none;
-      padding-right: 4px;
     }
-    .session-tabs::-webkit-scrollbar {
-      display: none;
-      width: 0;
-      height: 0;
-    }
+    .session-tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
     .sess-tab {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 0 9px;
-      height: 28px;
-      border: none;
-      border-bottom: 1.5px solid transparent;
+      gap: 4px;
+      padding: 0 8px;
+      height: 24px;
+      border: 0;
+      border-bottom: 1px solid transparent;
       border-radius: 0;
       background: transparent;
-      color: #8b949e;
+      color: #6e7681;
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 10.5px;
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
-      transition: color 0.12s, border-color 0.12s, background 0.12s;
+      transition: color 0.12s ease, border-color 0.12s ease;
     }
-    .sess-tab:hover {
-      color: #e6edf3;
-      background: rgba(255, 255, 255, 0.04);
-    }
+    .sess-tab:hover { color: #d4d8e0; }
     .sess-tab.active {
-      color: #f0f6fc;
-      border-bottom-color: var(--green);
-      background: transparent;
-      font-weight: 600;
+      color: #d4d8e0;
+      border-bottom-color: #73daca;
+      font-weight: 500;
     }
     .sess-close {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 13px;
-      height: 13px;
-      border-radius: 3px;
+      width: 12px;
+      height: 12px;
       font-size: 10px;
       line-height: 1;
-      color: #8b949e;
-      opacity: 0.65;
+      color: #484f58;
     }
-    .sess-close:hover {
-      color: var(--red);
-      background: rgba(255, 69, 58, 0.14);
-      opacity: 1;
-    }
-
-    /* Right Cluster: Flat inline Waybar telemetry + subtle action icons */
-    .hud-right {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 10px;
-      flex-shrink: 0;
-      margin-left: auto;
-    }
+    .sess-close:hover { color: #f7768e; }
 
     .telem-group {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       white-space: nowrap;
       flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
     }
     .wb-pill {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      height: 22px;
+      gap: 3px;
+      height: 24px;
       padding: 0;
-      border: none;
-      border-radius: 0;
+      border: 0;
       background: transparent;
       font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.01em;
+      font-size: 10px;
+      font-weight: 400;
       line-height: 1;
       white-space: nowrap;
       flex-shrink: 0;
-      color: #c9d1d9;
+      color: #6e7681;
     }
     .wb-pill svg {
-      width: 11.5px;
-      height: 11.5px;
-      opacity: 0.72;
+      width: 10.5px;
+      height: 10.5px;
+      opacity: 0.65;
       flex-shrink: 0;
     }
-    .wb-wifi  { color: #c9d1d9; }
-    .wb-cpu   { color: #c9d1d9; }
-    .wb-ram   { color: #c9d1d9; }
-    .wb-vol   { color: #c9d1d9; }
-    .wb-bat   { color: #d0d7de; }
-    .wb-clock { color: #f0f6fc; font-weight: 600; }
+    .wb-wifi, .wb-cpu, .wb-ram, .wb-vol, .wb-bat { color: #6e7681; }
+    .wb-clock { color: #d4d8e0; font-weight: 500; }
 
-    .hud-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      flex-shrink: 0;
-      border-left: 1px solid rgba(255, 255, 255, 0.08);
-      padding-left: 8px;
-    }
-
-    /* Tablet (<= 1024px): keep core inline metrics (CPU, RAM, Bat, Clock) crisp */
     @media (max-width: 1024px) {
-      .hud-bar { padding: 0 8px; gap: 8px; }
-      .telem-group { gap: 8px; }
+      .telem-group { gap: 7px; }
       .wb-wifi, .wb-vol { display: none; }
-      .wb-pill { font-size: 10.5px; }
       #shell-ping { display: none; }
     }
-    /* Mobile (<= 640px): ultra-clean compact Waybar strip with RAM + Clock + essentials */
     @media (max-width: 640px) {
-      .hud-bar { height: 32px; min-height: 32px; padding: 0 6px; gap: 6px; }
-      .status-chip { padding-right: 6px; font-size: 10px; }
-      #shell-status { display: none; }
-      .sess-tab { padding: 0 7px; font-size: 10.5px; height: 30px; }
-      .telem-group { gap: 7px; }
+      #shell-status, #shell-ping, #btn-cmd-palette { display: none; }
       .wb-cpu, .wb-bat { display: none !important; }
-      .wb-pill { font-size: 10px; gap: 3px; }
-      .wb-pill svg { width: 10px; height: 10px; }
-      .hud-actions { padding-left: 5px; gap: 1px; }
-      #btn-cmd-palette { display: none; }
-      .hud-btn {
-      height: 22px;
-      padding: 0 5px;
-      background: transparent !important;
-      box-shadow: none !important;
-      color: #8b949e;
-      border: 1px solid transparent;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 11px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: color 0.12s, background 0.12s;
-    }
-    }
-
-    .hud-btn { height: 22px; padding: 0 5px; font-size: 10px; }
-    }
-
-    .hud-btn {
-      height: 22px;
-      padding: 0 5px;
-      background: transparent;
-      color: #8b949e;
-      border: 1px solid transparent;
-      border-radius: 4px;
-      font-family: var(--mono);
-      font-size: 11px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      white-space: nowrap;
-    }
-    .hud-btn:hover {
-      color: #f0f6fc;
-      border-color: transparent;
-      background: rgba(255, 255, 255, 0.08);
-    }
-    .hud-btn.active {
-      color: var(--green);
-      border-color: var(--green);
-      background: var(--green-dim);
-    }
-    .hud-btn.danger:hover {
-      color: var(--red);
-      border-color: var(--red);
+      .telem-group { gap: 6px; }
+      .sess-tab { padding: 0 6px; }
     }
 
     .pending-badge {
@@ -1027,68 +988,69 @@
 
   <!-- 2. UNIFIED FULLSCREEN SHELL WORKSPACE -->
   <div id="view-shell">
-    <!-- Top 36px Razor HUD -->
+    <!-- Unified 28px Fixed TUI Header (identical across /shell, /access, /history) -->
     <header class="hud-bar">
-      <div class="hud-left">
-        <div class="status-chip" title="WebSocket ulanish holati va ping">
-          <span class="dot" id="shell-dot"></span>
-          <span id="shell-status">OFF</span>
-          <span id="shell-ping" style="color:var(--muted)">—</span>
-        </div>
-
-        <div class="session-tabs" id="session-tabs">
-          <button type="button" class="sess-tab active" data-sess="main">main</button>
-          <button type="button" class="sess-tab" data-sess="dev">dev</button>
-          <button type="button" class="sess-tab" id="btn-new-session" title="Yangi tmux session">+</button>
-        </div>
-        <nav class="hud-nav" style="display:flex;align-items:center;gap:2px;margin-left:6px;">
-          <a href="/access" style="color:var(--muted);text-decoration:none;font-size:10.5px;padding:2px 5px;border-radius:3px;">access</a>
-          <a href="/history" style="color:var(--muted);text-decoration:none;font-size:10.5px;padding:2px 5px;border-radius:3px;">history</a>
+      <div class="hl">
+        <span class="dot" id="shell-dot"></span>
+        <nav class="cmc-nav">
+          <a href="/shell" class="active">shell</a>
+          <a href="/access">access</a>
+          <a href="/history">history</a>
         </nav>
       </div>
-
-      <div class="hud-right">
-        <div class="telem-group" id="hud-telemetry">
-          <span class="wb-pill wb-cpu" title="CPU Yuklama">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
-            <span id="hud-cpu">—</span>
-          </span>
-          <span class="wb-pill wb-ram" title="RAM Ishlatilishi">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
-            <span id="hud-ram">—</span>
-          </span>
-          <span class="wb-pill wb-wifi" title="Wi-Fi Signal">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
-            <span id="hud-wifi">—</span>
-          </span>
-          <span class="wb-pill wb-vol" title="Audio Ovoz Balandligi">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"/></svg>
-            <span id="hud-vol">—</span>
-          </span>
-          <span class="wb-pill wb-bat" id="hud-bat-wrap" title="Batareya">
-            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="4" width="10" height="18" rx="2.5"/><rect x="10" y="2" width="4" height="2" rx="1"/></svg>
-            <span id="hud-bat">—</span>
-          </span>
-          <span class="wb-pill wb-clock" title="Kompyuter Vaqti">
-            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2" stroke="#0a0b0e" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
-            <span id="hud-clock">--:--</span>
-          </span>
+      <div class="hr">
+        <div class="status-chip" title="WebSocket ulanish holati va ping">
+          <span id="shell-status">OFF</span>
+          <span id="shell-ping" style="color:#484f58">—</span>
         </div>
-
         <div class="hud-actions">
           <button type="button" class="pending-badge" id="btn-pending-badge" title="Tasdiq kutayotgan MCP buyruqlar">
-            <span>⚠</span>
+            <span>!</span>
             <span id="pending-count">0</span>
           </button>
-
           <button type="button" class="hud-btn" id="btn-cmd-palette" title="Command Palette (Ctrl/Cmd+K)">⌘K</button>
           <button type="button" class="hud-btn" id="btn-upload-trigger" title="Fayl yuklash (CWD ga)">↑</button>
           <button type="button" class="hud-btn" id="btn-toggle-deck" title="Touch klaviatura paneli">⌨</button>
-          <button type="button" class="hud-btn" id="btn-toggle-inspector" title="Telemetry, MCP URL va Audit">☰</button>
-          <button type="button" class="hud-btn danger" id="btn-logout" title="Chiqish">✕</button>
+          <button type="button" class="hud-btn" id="btn-toggle-inspector" title="Telemetry, MCP URL va Audit">≡</button>
+          <button type="button" class="hud-btn danger" id="btn-logout" title="Chiqish">×</button>
         </div>
       </div>
     </header>
+
+    <!-- Slim 24px Sub-Bar: tmux sessions + subtle telemetry -->
+    <div class="sub-bar">
+      <div class="session-tabs" id="session-tabs">
+        <button type="button" class="sess-tab active" data-sess="main">main</button>
+        <button type="button" class="sess-tab" data-sess="dev">dev</button>
+        <button type="button" class="sess-tab" id="btn-new-session" title="Yangi tmux session">+</button>
+      </div>
+      <div class="telem-group" id="hud-telemetry">
+        <span class="wb-pill wb-cpu" title="CPU Yuklama">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+          <span id="hud-cpu">—</span>
+        </span>
+        <span class="wb-pill wb-ram" title="RAM Ishlatilishi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
+          <span id="hud-ram">—</span>
+        </span>
+        <span class="wb-pill wb-wifi" title="Wi-Fi Signal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+          <span id="hud-wifi">—</span>
+        </span>
+        <span class="wb-pill wb-vol" title="Audio Ovoz Balandligi">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"/></svg>
+          <span id="hud-vol">—</span>
+        </span>
+        <span class="wb-pill wb-bat" id="hud-bat-wrap" title="Batareya">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="4" width="10" height="18" rx="2.5"/><rect x="10" y="2" width="4" height="2" rx="1"/></svg>
+          <span id="hud-bat">—</span>
+        </span>
+        <span class="wb-pill wb-clock" title="Kompyuter Vaqti">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2" stroke="#000" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+          <span id="hud-clock">--:--</span>
+        </span>
+      </div>
+    </div>
 
     <!-- Inline MCP Danger Approval Alert -->
     <div class="approval-banner" id="approval-banner">
