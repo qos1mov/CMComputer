@@ -55,3 +55,16 @@ CMC kompyuteringni AI (Gemini / Claude) orqali to'liq boshqarish uchun mo'ljalla
 - **Never ask the user to run a command manually** (do not say "run `sudo systemctl restart ...` yourself").
 - Submit every needed command directly via `run_command` — if CMC Guard blocks it or queues it for approval, it automatically appears at `https://cmcomputer.vercel.app/access` (with background tab polling and desktop notifications) and waits 12 seconds for the owner. Only stop and ask the owner when CMC Guard explicitly returns `pendingId` (waiting for approval) or hard-blocks the command.
 
+## Guard Policy Yagona Manbasi (`/settings`)
+- `/settings` Guard Policies `run_command` va `start_job` uchun **yagona filtr (sole gate)** hisoblanadi.
+- Eski ichki `requiresConfirmation` fallback olib tashlangan:
+  - `block` qoidasiga tushsa -> darhol rad etiladi (`BLOCKED by Settings policy (...)`).
+  - `approve` qoidasiga tushsa -> `https://cmcomputer.vercel.app/access` da 12 soniya tasdiq kutiladi.
+  - Hech qaysi qoidaga tushmasa (yoki `allow` bo'lsa) -> ortiqcha so'rovsiz darhol bajariladi.
+- Buyruqdan oldin chatda qo'shimcha ruxsat so'ramang — `/settings` ga tayaning.
+
+## Sudo Vault (Faqat MCP uchun)
+- `https://cmcomputer.vercel.app/settings` dagi **Sudo Vault (MCP only)** bo'limidan sozlanadi.
+- Kompyuterda **AES-256-GCM** bilan lokal shifrlanadi (`.state/sudo-vault.key` va `.state/sudo-vault.json`, `0600`, `.state/` `0700`). Vercel'da yoki git'da saqlanmaydi.
+- Saqlashdan oldin `sudo -k -S -p "" -v` bilan tekshiriladi — noto'g'ri parol qabul qilinmaydi va saqlanmaydi.
+- Faqat MCP `run_command` chaqiruvlarida `stdin` orqali (`sudo -S -p ""`) uzatiladi va `stdout`/`stderr` dan maskalanadi. Interaktiv `/shell` da hech qachon ishlatilmaydi.
