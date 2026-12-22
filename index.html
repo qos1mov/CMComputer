@@ -600,6 +600,17 @@
     .set-test-in:focus { border-color: #52525b; }
     .set-test-out { font-size: 10.5px; color: #71717a; min-height: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .set-summary { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; color: #71717a; font-variant-numeric: tabular-nums; }
+    .set-modal-bg {
+      position: fixed; inset: 0; z-index: 950; display: none;
+      align-items: center; justify-content: center; padding: 16px;
+      background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px);
+    }
+    .set-modal-bg.open { display: flex; }
+    .set-modal {
+      width: 100%; max-width: 500px; background: #070708;
+      border: 1px solid #27272a; border-radius: 6px; overflow: hidden;
+      font-family: var(--mono); color: #f4f4f5;
+    }
     @media (max-width: 680px) {
       .set-rule { flex-direction: column; align-items: flex-start; }
       .set-rule-ctrl { width: 100%; justify-content: space-between; }
@@ -1417,6 +1428,7 @@
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
               <div class="set-summary" id="set-rules-count">0 rules</div>
               <button type="button" class="set-btn ghost" id="set-reset-btn" style="padding:4px 8px;font-size:10px" title="Reset built-in rules to default policies">Reset defaults</button>
+              <button type="button" class="set-btn" id="set-open-add-btn" style="padding:4px 9px;font-size:10px;display:inline-flex;align-items:center;gap:4px" title="Add custom rule"><span>+</span><span>Add rule</span></button>
             </div>
           </div>
           <div class="set-toolbar">
@@ -1445,43 +1457,49 @@
           </div>
         </div>
 
-        <div class="set-card">
-          <div class="set-card-hd">
-            <div>
-              <div class="set-card-title">Add custom rule</div>
-              <div class="set-card-sub">Match a command by regular expression or substring (case-insensitive) and assign its default policy.</div>
+        <div class="set-modal-bg" id="set-add-backdrop" role="dialog" aria-modal="true" aria-labelledby="set-add-title">
+          <div class="set-modal">
+            <div class="set-card-hd">
+              <div>
+                <div class="set-card-title" id="set-add-title">Add custom rule</div>
+                <div class="set-card-sub">Match a command by regular expression or substring (case-insensitive).</div>
+              </div>
+              <button type="button" class="set-del" id="set-add-close-x" title="Close">×</button>
             </div>
+            <form class="set-add-form" id="set-add-form" autocomplete="off">
+              <div class="set-grid">
+                <div class="set-field">
+                  <label for="set-in-label">Label</label>
+                  <input id="set-in-label" type="text" placeholder="e.g. Docker prune" maxlength="64" required />
+                </div>
+                <div class="set-field">
+                  <label for="set-in-pattern">Pattern (regex or text)</label>
+                  <input id="set-in-pattern" type="text" placeholder="e.g. docker\s+system\s+prune" maxlength="200" required />
+                </div>
+              </div>
+              <div class="set-grid">
+                <div class="set-field">
+                  <label for="set-in-desc">Description (optional)</label>
+                  <input id="set-in-desc" type="text" placeholder="Short note about what this rule guards" maxlength="160" />
+                </div>
+                <div class="set-field">
+                  <label for="set-in-mode">Default policy</label>
+                  <select id="set-in-mode">
+                    <option value="approve">Approve (/access)</option>
+                    <option value="block">Block</option>
+                    <option value="allow">Allow</option>
+                  </select>
+                </div>
+              </div>
+              <div class="set-form-foot">
+                <div class="set-msg" id="set-form-msg"></div>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <button type="button" class="set-btn ghost" id="set-add-cancel-btn">Cancel</button>
+                  <button type="submit" class="set-btn" id="set-add-btn">Add rule</button>
+                </div>
+              </div>
+            </form>
           </div>
-          <form class="set-add-form" id="set-add-form" autocomplete="off">
-            <div class="set-grid">
-              <div class="set-field">
-                <label for="set-in-label">Label</label>
-                <input id="set-in-label" type="text" placeholder="e.g. Docker prune" maxlength="64" required />
-              </div>
-              <div class="set-field">
-                <label for="set-in-pattern">Pattern (regex or text)</label>
-                <input id="set-in-pattern" type="text" placeholder="e.g. docker\s+system\s+prune" maxlength="200" required />
-              </div>
-            </div>
-            <div class="set-grid">
-              <div class="set-field">
-                <label for="set-in-desc">Description (optional)</label>
-                <input id="set-in-desc" type="text" placeholder="Short note about what this rule guards" maxlength="160" />
-              </div>
-              <div class="set-field">
-                <label for="set-in-mode">Default policy</label>
-                <select id="set-in-mode">
-                  <option value="approve">Approve (/access)</option>
-                  <option value="block">Block</option>
-                  <option value="allow">Allow</option>
-                </select>
-              </div>
-            </div>
-            <div class="set-form-foot">
-              <div class="set-msg" id="set-form-msg"></div>
-              <button type="submit" class="set-btn" id="set-add-btn">Add rule</button>
-            </div>
-          </form>
         </div>
       </div>
     </section>
@@ -3488,6 +3506,10 @@
     const testIn = document.getElementById("set-test-in");
     const testOut = document.getElementById("set-test-out");
     const dmBtn = document.getElementById("set-dm-btn");
+    const addBackdrop = document.getElementById("set-add-backdrop");
+    const openAddBtn = document.getElementById("set-open-add-btn");
+    const closeAddX = document.getElementById("set-add-close-x");
+    const cancelAddBtn = document.getElementById("set-add-cancel-btn");
     const form = document.getElementById("set-add-form");
     const inLabel = document.getElementById("set-in-label");
     const inPattern = document.getElementById("set-in-pattern");
@@ -3734,7 +3756,8 @@
         render();
         form.reset();
         setStatus("saved");
-        setMsg("Custom rule added.", "ok");
+        setMsg("", "");
+        closeAddModal();
       } catch (e) {
         setMsg(e.message || "Failed to add rule.", "err");
       } finally {
@@ -3743,6 +3766,23 @@
       }
     });
 
+    function openAddModal() {
+      if (!addBackdrop) return;
+      setMsg("", "");
+      addBackdrop.classList.add("open");
+      setTimeout(() => inLabel?.focus(), 20);
+    }
+    function closeAddModal() {
+      addBackdrop?.classList.remove("open");
+      setMsg("", "");
+    }
+    openAddBtn?.addEventListener("click", openAddModal);
+    closeAddX?.addEventListener("click", closeAddModal);
+    cancelAddBtn?.addEventListener("click", closeAddModal);
+    addBackdrop?.addEventListener("click", (ev) => { if (ev.target === addBackdrop) closeAddModal(); });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && addBackdrop?.classList.contains("open")) closeAddModal();
+    });
     dmBtn?.addEventListener("click", () => {
       if (typeof window.cmcTriggerDangerMode === "function") window.cmcTriggerDangerMode();
     });
