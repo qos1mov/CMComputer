@@ -1008,6 +1008,8 @@
       font-size: 10.5px;
       color: var(--muted);
     }
+    .wb-bat.charging { color: #30ff91 !important; }
+    .wb-bat.low { color: #f7768e !important; }
   </style>
 </head>
 <body>
@@ -1431,13 +1433,19 @@
 
     // ================= AUTH & DIRECT SHELL ROUTING =================
     function enterShell() {
+      document.documentElement.classList.remove("cmc-guest");
+      document.documentElement.classList.add("cmc-ok");
       viewLogin.classList.remove("active");
       viewShell.classList.add("active");
+      if (location.pathname === "/" || location.pathname === "/login") {
+        history.replaceState(null, "", "/shell");
+      }
       drawerMcpUrl.textContent = state.mcpUrl;
       syncVisualViewport();
       startShell(state.activeSession);
       startSseStream();
       refreshAllInspectorData();
+      if (typeof window.cmcStartLoops === "function") window.cmcStartLoops();
     }
 
     let manualClose = false;
@@ -1450,16 +1458,22 @@
       localStorage.removeItem("cmc_token");
       localStorage.removeItem("cmc_ws_token");
       state.token = "";
-      location.replace("/login");
-      return;
       state.wsToken = "";
       stopSseStream();
       if (ws) {
         try { ws.close(); } catch {}
         ws = null;
       }
+      inspectorDrawer.classList.remove("open");
+      paletteBackdrop.classList.remove("open");
+      document.documentElement.classList.remove("cmc-ok");
+      document.documentElement.classList.add("cmc-guest");
       viewShell.classList.remove("active");
       viewLogin.classList.add("active");
+      if (location.pathname !== "/login") {
+        history.replaceState(null, "", "/login");
+      }
+      document.title = "CMC — Login";
     }
 
     document.getElementById("btn-logout").addEventListener("click", logout);
@@ -2188,9 +2202,14 @@
       const batWrap = document.getElementById("hud-bat-wrap");
       if (t.battery?.present && t.battery.percent !== null) {
         batWrap.style.display = "inline-flex";
+        const st = String(t.battery.status || "").toLowerCase();
+        const isCharging = st === "charging" || st === "full";
+        batWrap.classList.toggle("charging", isCharging);
+        batWrap.classList.toggle("low", !isCharging && t.battery.percent <= 20);
         document.getElementById("hud-bat").textContent = `${t.battery.percent}%`;
       } else if (batWrap) {
         batWrap.style.display = "none";
+        batWrap.classList.remove("charging", "low");
       }
       document.getElementById("drawer-hostname").textContent = t.hostname || "host";
       document.getElementById("det-cpu").textContent = `${t.cpu?.usagePct ?? 0}% (${t.cpu?.cores ?? 1}c)`;
@@ -2710,13 +2729,16 @@
       else if (ev.key === "Escape" && histQ.value) { histQ.value = ""; histClr.classList.remove("show"); hRender(); }
     });
 
-    const initPath = location.pathname.replace(/\/+$/, "").slice(1);
-    if (tok()) {
-      window.cmcGo(PANES[initPath] ? initPath : "shell", false);
+    let loopsStarted = false;
+    window.cmcStartLoops = function () {
+      const p = location.pathname.replace(/\/+$/, "").slice(1);
+      window.cmcGo(PANES[p] ? p : "shell", false);
       accLoad();
       setTimeout(hPoll, 350);
-      setInterval(accLoad, 1500);
-      setInterval(() => { if (currentTab === "history") hPoll(); }, 1200);
+      if (loopsStarted) return;
+      loopsStarted = true;
+      setInterval(() => { if (tok()) accLoad(); }, 1500);
+      setInterval(() => { if (tok() && currentTab === "history") hPoll(); }, 1200);
       setInterval(() => {
         const now = Date.now();
         accList.querySelectorAll(".acc-timer[data-created]").forEach(el => {
@@ -2727,22 +2749,9 @@
           else { el.textContent = "waiting"; el.classList.add("expired"); }
         });
       }, 250);
-    }
-  })();
-  </script>
-</body>
-</html>
-tQ.focus(); }
-      else if (ev.key === "Escape" && histQ.value) { histQ.value = ""; histClr.classList.remove("show"); hRender(); }
-    });
-
-    const initPath = location.pathname.replace(/\/+$/, "").slice(1);
+    };
     if (tok()) {
-      window.cmcGo(PANES[initPath] ? initPath : "shell", false);
-      accLoad();
-      setTimeout(hPoll, 350);
-      setInterval(accLoad, 2000);
-      setInterval(() => { if (currentTab === "history") hPoll(); }, 3000);
+      window.cmcStartLoops();
     }
   })();
   </script>
