@@ -1058,7 +1058,6 @@
     <div class="login-card">
       <div class="tag-row">
         <span class="tag-badge">CMC // OLED</span>
-        <span id="login-host-badge">remote shell</span>
       </div>
 
       <h1 class="login-title">Sign in to Shell</h1>
@@ -1081,24 +1080,12 @@
       </div>
 
       <div class="field">
-        <label for="login-pass">Password / Session Token</label>
+        <label for="login-pass">Password</label>
         <div class="input-box">
           <input id="login-pass" type="password" placeholder="••••••••••••" autocomplete="new-password" />
           <button type="button" class="input-eye" id="btn-toggle-pass" title="Show">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
-        </div>
-      </div>
-
-      <div>
-        <button type="button" class="host-link" id="btn-toggle-host">⚙ WebSocket / Tunnel host settings</button>
-        <div class="host-drawer" id="host-drawer">
-          <div class="field" style="margin-bottom:0">
-            <label for="custom-host">WS Tunnel Host (optional)</label>
-            <div class="input-box">
-              <input id="custom-host" type="text" placeholder="your-domain.ngrok-free.dev" style="padding-right:12px" />
-            </div>
-          </div>
         </div>
       </div>
 
@@ -1388,15 +1375,11 @@
     const viewShell = document.getElementById("view-shell");
     const loginMcpUrlEl = document.getElementById("login-mcp-url");
     const btnCopyLoginMcp = document.getElementById("btn-copy-login-mcp");
-    const loginHostBadge = document.getElementById("login-host-badge");
     const emailInput = document.getElementById("login-email");
     const passInput = document.getElementById("login-pass");
-    const customHostInput = document.getElementById("custom-host");
     const btnLogin = document.getElementById("btn-login");
     const loginErr = document.getElementById("login-err");
     const btnTogglePass = document.getElementById("btn-toggle-pass");
-    const btnToggleHost = document.getElementById("btn-toggle-host");
-    const hostDrawer = document.getElementById("host-drawer");
 
     const shellDot = document.getElementById("shell-dot");
     const shellStatus = document.getElementById("shell-status");
@@ -1423,9 +1406,7 @@
     const paletteList = document.getElementById("palette-list");
 
     loginMcpUrlEl.textContent = state.mcpUrl;
-    loginHostBadge.textContent = state.host;
-    emailInput.value = state.email;
-    customHostInput.value = state.wsHost;
+    emailInput.value = "";
 
     function esc(s) {
       return String(s ?? "").replace(/[&<>"']/g, (m) => ({
@@ -1470,9 +1451,6 @@
 
     btnTogglePass.addEventListener("click", () => {
       passInput.type = passInput.type === "password" ? "text" : "password";
-    });
-    btnToggleHost.addEventListener("click", () => {
-      hostDrawer.classList.toggle("open");
     });
 
     // ================= AUTH & DIRECT SHELL ROUTING =================
@@ -1526,7 +1504,7 @@
       loginErr.classList.remove("visible");
       const email = emailInput.value.trim();
       const password = passInput.value;
-      const customHost = customHostInput.value.trim();
+      const customHost = "";
 
       if (!email || !password) {
         loginErr.textContent = "Email and password are required.";
