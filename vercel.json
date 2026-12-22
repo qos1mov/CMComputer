@@ -55,6 +55,18 @@
     {
       "source": "/access",
       "destination": "/access.html"
+    },
+    {
+      "source": "/api/pending",
+      "destination": "/api/pending"
+    },
+    {
+      "source": "/api/pending/:id/approve",
+      "destination": "/api/pending?action=approve&id=:id"
+    },
+    {
+      "source": "/api/pending/:id/deny",
+      "destination": "/api/pending?action=deny&id=:id"
     }
   ],
   "headers": [
