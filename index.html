@@ -2591,11 +2591,24 @@
       } catch {}
     }
 
+    let sseReconnectTimer = null;
     function stopSseStream() {
+      if (sseReconnectTimer) {
+        clearTimeout(sseReconnectTimer);
+        sseReconnectTimer = null;
+      }
       if (sseAbort) {
         sseAbort.abort();
         sseAbort = null;
       }
+    }
+
+    function scheduleSseReconnect() {
+      if (sseReconnectTimer || !state.token) return;
+      sseReconnectTimer = setTimeout(() => {
+        sseReconnectTimer = null;
+        if (state.token) startSseStream();
+      }, 3000);
     }
 
     let telemetryFallbackTimer = null;
@@ -2614,10 +2627,11 @@
       ensureTelemetryFallback();
       const tok = state.wsToken || state.token;
       if (!tok) return;
-      sseAbort = new AbortController();
+      const ctrl = new AbortController();
+      sseAbort = ctrl;
       try {
         const res = await fetch(`${getBackendBaseUrl()}/api/events?token=${encodeURIComponent(tok)}`, {
-          signal: sseAbort.signal,
+          signal: ctrl.signal,
           headers: { "ngrok-skip-browser-warning": "1" },
         });
         if (!res.ok || !res.body) return;
@@ -2663,7 +2677,13 @@
             } catch {}
           }
         }
-      } catch {} finally { sseConnected = false; }
+      } catch {} finally {
+        sseConnected = false;
+        if (sseAbort === ctrl && !ctrl.signal.aborted && state.token) {
+          sseAbort = null;
+          scheduleSseReconnect();
+        }
+      }
     }
 
     // ================= INSPECTOR DRAWER & FILE UPLOAD =================
@@ -2852,20 +2872,37 @@
     const accCount = document.getElementById("spa-acc-count");
     const accNotify = document.getElementById("spa-acc-notify");
     const accSeen = new Set();
-    let accFirst = true, accSig = null;
-    function updNotify() {
-      const ok = typeof Notification !== "undefined" && Notification.permission === "granted";
-      accNotify.classList.toggle("on", ok);
-      accNotify.textContent = ok ? "notify:on" : "notify";
+    let accFirst = true, accSig = null, accLastPollAt = 0;
+    function updatePendingTitle(n) {
+      const base = "cmc /" + (currentTab || "shell");
+      if (document.body.dataset.spa || n > 0) {
+        document.title = n > 0 ? `(${n}) ${base}` : base;
+      }
     }
-    accNotify.addEventListener("click", async () => { if (typeof Notification !== "undefined") try { await Notification.requestPermission(); } catch {} updNotify(); });
-    updNotify();
-    window.cmcSyncPending = function (items) {
-      const list = typeof window.cmcFilterPending === "function" ? window.cmcFilterPending(items) : (Array.isArray(items) ? items : []);
-      window._cmcLastPending = list;
-      accCount.textContent = list.length + " pending";
-      accCount.style.color = list.length ? "#e0af68" : "#6e7681";
-      navPcount.textContent = list.length ? ` (${list.length})` : "";
+    function notifyNewPending(list) {
+      if (!accFirst && typeof Notification !== "undefined" && Notification.permission === "granted") {
+        for (const it of list) {
+          if (!it || !it.id || accSeen.has(it.id)) continue;
+          try {
+            const n = new Notification("CMC /access", {
+              body: it.reason || String(it.command || "").slice(0, 120),
+              tag: "cmc-" + it.id,
+              requireInteraction: true,
+            });
+            n.onclick = () => {
+              try { window.focus(); } catch {}
+              if (typeof window.cmcGo === "function") window.cmcGo("access", true);
+              try { n.close(); } catch {}
+            };
+          } catch {}
+        }
+      }
+      for (const it of list) {
+        if (it && it.id) accSeen.add(it.id);
+      }
+      accFirst = false;
+    }
+    function renderAccList(list) {
       const sig = list.map(it => it.id).join(",");
       if (sig === accSig) return;
       accSig = sig;
@@ -2879,36 +2916,44 @@
           <div class="h-cmdbox"><button class="h-copy" type="button">copy</button><pre data-raw="${esc(it.command || "")}">${hlFish(it.command || "")}</pre></div>
           <div class="acc-acts"><button class="acc-btn ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button><button class="acc-btn no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button><span class="acc-timer" data-created="${esc(it.createdAt || "")}">12s left</span><span class="acc-hint">${esc(it.id)}</span></div></div>`;
       }).join("");
+    }
+    function applyPendingState(items) {
+      const list = typeof window.cmcFilterPending === "function" ? window.cmcFilterPending(items) : (Array.isArray(items) ? items : []);
+      window._cmcLastPending = list;
+      accCount.textContent = list.length + " pending";
+      accCount.style.color = list.length ? "#e0af68" : "#6e7681";
+      navPcount.textContent = list.length ? ` (${list.length})` : "";
+      updatePendingTitle(list.length);
+      notifyNewPending(list);
+      renderAccList(list);
+      return list;
+    }
+    function updNotify() {
+      const ok = typeof Notification !== "undefined" && Notification.permission === "granted";
+      accNotify.classList.toggle("on", ok);
+      accNotify.textContent = ok ? "notify:on" : "notify";
+    }
+    accNotify.addEventListener("click", async () => {
+      if (typeof Notification === "undefined") { window.cmcToast?.("Notifications not supported in this browser.", "err"); return; }
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === "denied") window.cmcToast?.("Notifications are blocked in browser site settings.", "err");
+      } catch {}
+      updNotify();
+    });
+    updNotify();
+    window.cmcSyncPending = function (items) {
+      applyPendingState(items);
     };
     async function accLoad() {
       const t = tok(); if (!t) return;
+      accLastPollAt = Date.now();
       try {
         const r = await fetch("/api/pending", { headers: { Authorization: "Bearer " + t }, cache: "no-store" });
         if (!r.ok) throw new Error("HTTP " + r.status);
         const d = await r.json();
-        const items = typeof window.cmcFilterPending === "function" ? window.cmcFilterPending(d.pending) : (Array.isArray(d.pending) ? d.pending : []);
+        const items = applyPendingState(d.pending);
         if (typeof window.cmcApplyShellPending === "function") window.cmcApplyShellPending(items);
-        accCount.textContent = items.length + " pending";
-        accCount.style.color = items.length ? "#e0af68" : "#6e7681";
-        navPcount.textContent = items.length ? ` (${items.length})` : "";
-        if (!accFirst && typeof Notification !== "undefined" && Notification.permission === "granted") {
-          for (const it of items) if (!accSeen.has(it.id)) new Notification("CMC /access", { body: it.reason || String(it.command || "").slice(0, 80) });
-        }
-        window._cmcLastPending = items;
-        items.forEach(it => accSeen.add(it.id)); accFirst = false;
-        const sig = items.map(it => it.id).join(",");
-        if (sig === accSig) return;
-        accSig = sig;
-        if (!items.length) { accList.innerHTML = '<div class="spa-empty"><span>queue empty</span><span style="color:#73daca">ready</span></div>'; return; }
-        accList.innerHTML = items.map(it => {
-          const isDanger = String(it.riskLevel || "").toLowerCase() === "dangerous";
-          const ts = fmtParts(it.createdAt);
-          return `<div class="acc-item" data-id="${esc(it.id)}">
-            <div class="acc-head"><div class="acc-trow"><span class="acc-rdot${isDanger?" danger":""}"></span><span class="acc-reason">${esc(it.reason || "(no reason)")}</span></div>
-            <span class="acc-meta"><span class="acc-risk${isDanger?" danger":""}">${esc(it.riskLevel || "dangerous")}</span><span>${esc(it.cwd || "-")}</span>${ts.clock?`<span style="color:#d4d8e0">${esc(ts.clock)}</span> <span style="color:#484f58">${esc(ts.date)}</span>`:""}</span></div>
-            <div class="h-cmdbox"><button class="h-copy" type="button">copy</button><pre data-raw="${esc(it.command || "")}">${hlFish(it.command || "")}</pre></div>
-            <div class="acc-acts"><button class="acc-btn ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button><button class="acc-btn no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button><span class="acc-timer" data-created="${esc(it.createdAt || "")}">12s left</span><span class="acc-hint">${esc(it.id)}</span></div></div>`;
-        }).join("");
       } catch (e) { if (accSig === null) accList.innerHTML = `<div class="spa-empty">offline (${esc(e.message)})</div>`; }
     }
     accList.addEventListener("click", async (ev) => {
@@ -2929,6 +2974,7 @@
       accCount.textContent = left + " pending";
       accCount.style.color = left ? "#e0af68" : "#6e7681";
       navPcount.textContent = left ? ` (${left})` : "";
+      updatePendingTitle(left);
       if (!left) {
         accSig = "";
         accList.innerHTML = '<div class="spa-empty"><span>queue empty</span><span style="color:#73daca">ready</span></div>';
@@ -3106,7 +3152,7 @@
       document.body.dataset.spa = tab;
       for (const [k, el] of Object.entries(PANES)) el.classList.toggle("active", k === tab);
       navLinks.forEach(a => a.classList.toggle("active", a.dataset.spa === tab));
-      document.title = "cmc /" + tab;
+      document.title = (window._cmcLastPending && window._cmcLastPending.length ? `(${window._cmcLastPending.length}) ` : "") + "cmc /" + tab;
       if (push && location.pathname !== "/" + tab) history.pushState(null, "", "/" + tab);
       if (tab === "access") accLoad();
       else if (tab === "history") { if (!hInit) hPoll(); else hRender(); }
@@ -3133,7 +3179,11 @@
       setTimeout(hPoll, 350);
       if (loopsStarted) return;
       loopsStarted = true;
-      setInterval(() => { if (!document.hidden && tok()) accLoad(); }, 1500);
+      setInterval(() => {
+        if (!tok()) return;
+        const gap = document.hidden ? 3000 : 1400;
+        if (Date.now() - accLastPollAt >= gap) accLoad();
+      }, 1500);
       document.addEventListener("visibilitychange", () => { if (!document.hidden && tok()) accLoad(); });
       setInterval(() => { if (tok() && currentTab === "history") hPoll(); }, 1200);
       setInterval(() => {
