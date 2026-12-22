@@ -362,7 +362,75 @@ export default async function handler(req, res) {
       return;
     }
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.status(200).send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize ${escHtml(client.name)} — CMComputer</title><style>body{font-family:system-ui,sans-serif;background:#0d0e14;color:#e6edf3;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}.card{background:#161b22;border:1px solid #30363d;border-radius:14px;max-width:400px;width:100%;padding:24px}input{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #30363d;background:#0d1117;color:#fff;margin-top:6px}button{width:100%;margin-top:16px;padding:11px;border:0;border-radius:8px;background:#238636;color:#fff;font-weight:600;cursor:pointer}.err{color:#f85149;font-size:12px;margin-top:10px}</style></head><body><div class="card"><h2>Connect ${escHtml(client.name)}</h2><form id="f"><input id="email" placeholder="Email or Username" required><input id="password" type="password" placeholder="Password" required><button type="submit">Approve</button><div class="err" id="err"></div></form></div><script>const p=${JSON.stringify({ clientId, redirectUri, codeChallenge, codeChallengeMethod, state, scope })};document.getElementById("f").addEventListener("submit",async e=>{e.preventDefault();const r=await fetch("/api/oauth/authorize-approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...p,email:document.getElementById("email").value,password:document.getElementById("password").value})});const d=await r.json();if(!r.ok||!d.redirect_to){document.getElementById("err").textContent=d.error||"Failed";return;}location.href=d.redirect_to;});</script></body></html>`);
+    res.status(200).send(`<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>cmc /oauth/authorize</title>
+  <style>
+    :root{--bg:#000;--panel:#040405;--line:#16161a;--line-hi:#26262d;--fg:#d4d8e0;--muted:#6e7681;--accent:#7aa2f7;--ok:#73daca;--err:#f7768e;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;}
+    *{box-sizing:border-box;}
+    html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:11px;-webkit-font-smoothing:antialiased;}
+    body{display:flex;flex-direction:column;}
+    header{height:28px;flex:0 0 28px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:#000;border-bottom:1px solid var(--line);}
+    .brand{display:flex;align-items:center;gap:6px;font-weight:600;}
+    .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);}
+    .muted{color:var(--muted);}
+    main{flex:1 1 auto;display:flex;align-items:center;justify-content:center;padding:8px;}
+    form{width:100%;max-width:340px;background:var(--panel);border:1px solid var(--line);}
+    .pane-head{height:26px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#000;color:var(--muted);font-size:10.5px;}
+    .pane-head strong{color:var(--fg);font-weight:600;}
+    .pane-body{padding:12px 10px;display:flex;flex-direction:column;gap:8px;}
+    .client{font-size:10.5px;color:var(--muted);border:1px solid var(--line);background:#000;padding:5px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .client strong{color:var(--fg);font-weight:500;}
+    label{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:10px;}
+    input{width:100%;height:28px;padding:0 8px;background:#000;border:1px solid var(--line);color:var(--fg);font-family:var(--mono);font-size:11px;outline:none;}
+    input:focus{border-color:var(--accent);}
+    .err{display:none;font-size:10.5px;color:var(--err);padding:4px 6px;border:1px solid rgba(247,118,142,0.35);background:rgba(247,118,142,0.06);}
+    .err.show{display:block;}
+    button{height:28px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:rgba(115,218,202,0.08);border:1px solid var(--ok);color:var(--ok);font-family:var(--mono);font-size:11px;font-weight:500;cursor:pointer;}
+    button:hover:not(:disabled){background:rgba(115,218,202,0.16);}
+    button:disabled{opacity:0.5;cursor:default;}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span><span>cmc</span><span class="muted">/oauth/authorize</span></div>
+    <span class="muted">oauth 2.1</span>
+  </header>
+  <main>
+    <form id="f" autocomplete="on">
+      <div class="pane-head"><strong>allow access</strong><span>${escHtml(scope || "mcp")}</span></div>
+      <div class="pane-body">
+        <div class="client">client: <strong>${escHtml(client.name)}</strong></div>
+        <label>user / email<input id="email" type="text" autocomplete="username" required autofocus /></label>
+        <label>password<input id="password" type="password" autocomplete="current-password" required /></label>
+        <div id="err" class="err"></div>
+        <button id="btn" type="submit"><span id="bt">approve &amp; connect</span><span>↵</span></button>
+      </div>
+    </form>
+  </main>
+  <script>
+    const p=${JSON.stringify({ clientId, redirectUri, codeChallenge, codeChallengeMethod, state, scope })};
+    const f=document.getElementById("f"),err=document.getElementById("err"),btn=document.getElementById("btn"),bt=document.getElementById("bt");
+    try{const e=localStorage.getItem("cmc_email");if(e)document.getElementById("email").value=e;}catch{}
+    f.addEventListener("submit",async e=>{
+      e.preventDefault();err.classList.remove("show");btn.disabled=true;bt.textContent="authorizing...";
+      try{
+        const em=document.getElementById("email").value.trim(),pw=document.getElementById("password").value;
+        const r=await fetch("/api/oauth/authorize-approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...p,email:em,password:pw})});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok||!d.redirect_to)throw new Error(d.error||"authorization failed");
+        try{localStorage.setItem("cmc_email",em);}catch{}
+        location.href=d.redirect_to;
+      }catch(ex){
+        err.textContent=ex?.message||"failed";err.classList.add("show");btn.disabled=false;bt.textContent="approve & connect";
+      }
+    });
+  </script>
+</body>
+</html>`);
     return;
   }
 

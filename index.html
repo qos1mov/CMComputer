@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="uz">
 <head>
-  <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}if(!t){location.replace("/login?next=/shell");}else if(location.pathname==="/"){location.replace("/shell");}})();</script>
+  <style>html,body{background:#000!important;}html.cmc-hide body{visibility:hidden!important;background:#000!important;}html.cmc-ok #view-login{display:none!important;}</style>
+  <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}var h=document.documentElement;if(!t){h.classList.add("cmc-hide");location.replace("/login?next=/shell");}else if(location.pathname==="/"){h.classList.add("cmc-hide");location.replace("/shell");}else{h.classList.add("cmc-ok");}})();</script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
@@ -967,7 +968,7 @@
 <body>
 
   <!-- 1. LOGIN SCREEN (with integrated MCP URL) -->
-  <div id="view-login" class="active">
+  <div id="view-login">
     <div class="login-card">
       <div class="tag-row">
         <span class="tag-badge">CMC // OLED</span>

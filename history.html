@@ -374,6 +374,7 @@
           hasMore = typeof d.hasMore === "boolean" ? d.hasMore : items.length >= PAGE_SIZE;
           initialDone = true;
           fullRender();
+          setTimeout(checkNearBottom, 120);
         } else {
           prependNew(items);
           updateMeta();
@@ -395,13 +396,20 @@
         appendOlder(items);
         hasMore = typeof d.hasMore === "boolean" ? d.hasMore : (items.length >= PAGE_SIZE && orderedKeys.length > before);
       } catch {}
-      finally { loadingMore = false; updateMeta(); }
+      finally { loadingMore = false; updateMeta(); setTimeout(checkNearBottom, 120); }
     }
 
+    function checkNearBottom() {
+      if (!initialDone || !hasMore || loadingMore) return;
+      const dist = document.documentElement.scrollHeight - (window.innerHeight + window.scrollY);
+      if (dist < 420) loadMore();
+    }
     const io = new IntersectionObserver((entries) => {
       if (entries.some(e => e.isIntersecting)) loadMore();
-    }, { rootMargin: "220px 0px" });
+    }, { rootMargin: "420px 0px" });
     io.observe(sentinelEl);
+    window.addEventListener("scroll", checkNearBottom, { passive: true });
+    window.addEventListener("resize", checkNearBottom, { passive: true });
 
     listEl.addEventListener("click", (ev) => {
       const cp = ev.target.closest(".copy-btn");
