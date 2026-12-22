@@ -250,7 +250,7 @@
 
   <div class="toolbar">
     <span class="search-prefix">/</span>
-    <input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="reason, cmd, time (10:38), date (22-12-2026), cwd, risk, exit" />
+    <input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="cmd, reason, bugun/kecha, 10:38, 22-12-2026, slow, exit:1, cwd:dev..." />
     <button id="clearSearch" class="clear-search" type="button" title="clear (Esc)">×</button>
     <div class="filters">
       <button class="chip active" data-filter="all" type="button">all</button>
@@ -566,11 +566,28 @@
       clearSearchBtn.classList.toggle("show", searchInput.value.length > 0);
       fullRender();
     }
+    let prefetchingForSearch = false;
+    async function ensureAllForSearch() {
+      if (prefetchingForSearch || !hasMore || !initialDone) return;
+      prefetchingForSearch = true;
+      try {
+        while (hasMore && searchInput.value.trim().length > 0) {
+          await loadMore();
+          fullRender();
+          await new Promise(r => setTimeout(r, 80));
+        }
+      } finally {
+        prefetchingForSearch = false;
+      }
+    }
     let searchTimer = null;
     searchInput.addEventListener("input", () => {
       clearSearchBtn.classList.toggle("show", searchInput.value.length > 0);
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(fullRender, 45);
+      searchTimer = setTimeout(() => {
+        fullRender();
+        if (searchInput.value.trim().length > 0 && hasMore) ensureAllForSearch();
+      }, 45);
     });
     clearSearchBtn.addEventListener("click", () => {
       searchInput.value = "";
