@@ -303,6 +303,7 @@
               <div class="acts">
                 <button class="act ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button>
                 <button class="act no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button>
+                <span class="acc-timer" data-created="${esc(it.createdAt || "")}" style="font-size:10px;color:var(--muted);padding:0 6px;border-left:1px solid var(--line);font-variant-numeric:tabular-nums;">12s left</span>
                 <span class="hint">${esc(it.id)}</span>
               </div>
             </div>`;
@@ -343,8 +344,19 @@
       }).catch(() => { lastSig = null; load(); });
     });
 
+    function tickTimers() {
+      const now = Date.now();
+      listEl.querySelectorAll(".acc-timer[data-created]").forEach(el => {
+        const c = Date.parse(el.dataset.created || ""); if (!Number.isFinite(c)) return;
+        const leftMs = (c + 12000) - now;
+        if (leftMs > 0) { const s = Math.ceil(leftMs / 1000); el.textContent = s + "s left"; el.style.color = s <= 3 ? "var(--err)" : s <= 6 ? "var(--warn)" : "var(--muted)"; }
+        else { el.textContent = "waiting"; el.style.color = "var(--dim)"; }
+      });
+    }
     load();
+    tickTimers();
     setInterval(load, 1500);
+    setInterval(tickTimers, 250);
   </script>
 </body>
 </html>

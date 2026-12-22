@@ -570,6 +570,10 @@
     .acc-meta { display: flex; align-items: center; gap: 10px; color: #6e7681; font-size: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
     .acc-risk { color: #e0af68; } .acc-risk.danger { color: #f7768e; }
     .acc-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .acc-timer { font-size: 10px; font-variant-numeric: tabular-nums; color: #6e7681; padding: 0 6px; border-left: 1px solid #16161a; }
+    .acc-timer.warn { color: #e0af68; }
+    .acc-timer.crit { color: #f7768e; }
+    .acc-timer.expired { color: #484f58; }
     .acc-btn { height: 24px; padding: 0 11px; background: transparent; border: 1px solid #16161a; color: #d4d8e0; font-family: var(--mono); font-size: 10.5px; cursor: pointer; }
     .acc-btn.ok { border-color: rgba(115,218,202,0.5); color: #73daca; }
     .acc-btn.ok:hover:not(:disabled) { background: rgba(115,218,202,0.12); border-color: #73daca; }
@@ -2509,7 +2513,7 @@
             <div class="acc-head"><div class="acc-trow"><span class="acc-rdot${isDanger?" danger":""}"></span><span class="acc-reason">${esc(it.reason || "(no reason)")}</span></div>
             <span class="acc-meta"><span class="acc-risk${isDanger?" danger":""}">${esc(it.riskLevel || "dangerous")}</span><span>${esc(it.cwd || "-")}</span>${ts.clock?`<span style="color:#d4d8e0">${esc(ts.clock)}</span> <span style="color:#484f58">${esc(ts.date)}</span>`:""}</span></div>
             <div class="h-cmdbox"><button class="h-copy" type="button">copy</button><pre data-raw="${esc(it.command || "")}">${hlFish(it.command || "")}</pre></div>
-            <div class="acc-acts"><button class="acc-btn ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button><button class="acc-btn no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button><span class="acc-hint">${esc(it.id)}</span></div></div>`;
+            <div class="acc-acts"><button class="acc-btn ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button><button class="acc-btn no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button><span class="acc-timer" data-created="${esc(it.createdAt || "")}">12s left</span><span class="acc-hint">${esc(it.id)}</span></div></div>`;
         }).join("");
       } catch (e) { if (accSig === null) accList.innerHTML = `<div class="spa-empty">offline (${esc(e.message)})</div>`; }
     }
@@ -2711,8 +2715,18 @@
       window.cmcGo(PANES[initPath] ? initPath : "shell", false);
       accLoad();
       setTimeout(hPoll, 350);
-      setInterval(accLoad, 2000);
-      setInterval(() => { if (currentTab === "history") hPoll(); }, 3000);
+      setInterval(accLoad, 1500);
+      setInterval(() => { if (currentTab === "history") hPoll(); }, 1200);
+      setInterval(() => {
+        const now = Date.now();
+        accList.querySelectorAll(".acc-timer[data-created]").forEach(el => {
+          const c = Date.parse(el.dataset.created || ""); if (!Number.isFinite(c)) return;
+          const leftMs = (c + 12000) - now;
+          el.classList.remove("warn", "crit", "expired");
+          if (leftMs > 0) { const s = Math.ceil(leftMs / 1000); el.textContent = s + "s left"; if (s <= 3) el.classList.add("crit"); else if (s <= 6) el.classList.add("warn"); }
+          else { el.textContent = "waiting"; el.classList.add("expired"); }
+        });
+      }, 250);
     }
   })();
   </script>
