@@ -535,7 +535,7 @@
     .spa-pane.active { display: flex; }
     #spa-access-pane, #spa-history-pane {
       background: #000000; color: #d4d8e0; font-family: var(--mono); font-size: 11px;
-      overflow-y: auto; scrollbar-gutter: stable;
+      overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
     }
     .spa-bar {
       position: sticky; top: 0; z-index: 20; height: 26px; min-height: 26px;
@@ -2518,9 +2518,22 @@
       if (cp) { const pre = cp.parentElement.querySelector("pre"); if (pre) navigator.clipboard?.writeText(pre.dataset.raw || pre.textContent || "").then(() => { cp.textContent = "ok"; cp.classList.add("copied"); setTimeout(() => { cp.textContent = "copy"; cp.classList.remove("copied"); }, 1200); }); return; }
       const b = ev.target.closest("button.acc-btn"); if (!b) return;
       const t = tok(); if (!t) return;
-      const card = b.closest(".acc-item"); card.querySelectorAll("button.acc-btn").forEach(x => x.disabled = true); card.classList.add("removing");
-      await fetch(`/api/pending/${encodeURIComponent(b.dataset.id)}/${b.dataset.op}`, { method: "POST", headers: { Authorization: "Bearer " + t } });
-      setTimeout(() => { accSig = null; accLoad(); }, 160);
+      const card = b.closest(".acc-item");
+      const id = b.dataset.id, op = b.dataset.op;
+      // Instant optimistic update: remove immediately, show queue empty with 0ms blank flash
+      if (card) card.remove();
+      const left = accList.querySelectorAll(".acc-item").length;
+      accCount.textContent = left + " pending";
+      accCount.style.color = left ? "#e0af68" : "#6e7681";
+      navPcount.textContent = left ? ` (${left})` : "";
+      if (!left) {
+        accSig = "";
+        accList.innerHTML = '<div class="spa-empty"><span>queue empty</span><span style="color:#73daca">ready</span></div>';
+      } else {
+        accSig = Array.from(accList.querySelectorAll(".acc-item")).map(x => x.dataset.id).join(",");
+      }
+      fetch(`/api/pending/${encodeURIComponent(id)}/${op}`, { method: "POST", headers: { Authorization: "Bearer " + t } })
+        .catch(() => { accSig = null; accLoad(); });
     });
 
     const histPane = document.getElementById("spa-history-pane");

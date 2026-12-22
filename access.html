@@ -326,12 +326,21 @@
       const b = ev.target.closest("button.act"); if (!b) return;
       const t = tok(); if (!t) return out();
       const card = b.closest(".item");
-      card.querySelectorAll("button.act").forEach(x => x.disabled = true);
-      card.classList.add("removing");
-      await fetch(`/api/pending/${encodeURIComponent(b.dataset.id)}/${b.dataset.op}`, {
+      const id = b.dataset.id, op = b.dataset.op;
+      if (card) card.remove();
+      const left = listEl.querySelectorAll(".item").length;
+      dotEl.classList.toggle("warn", left > 0);
+      countEl.classList.toggle("has", left > 0);
+      countEl.textContent = left + " pending";
+      if (!left) {
+        lastSig = "";
+        listEl.innerHTML = '<div class="empty"><span>queue empty</span><span style="color:var(--ok)">ready</span></div>';
+      } else {
+        lastSig = Array.from(listEl.querySelectorAll(".item")).map(x => x.dataset.id).join(",");
+      }
+      fetch(`/api/pending/${encodeURIComponent(id)}/${op}`, {
         method: "POST", headers: { Authorization: "Bearer " + t }
-      });
-      setTimeout(() => { lastSig = ""; load(); }, 180);
+      }).catch(() => { lastSig = null; load(); });
     });
 
     load();
