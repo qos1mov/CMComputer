@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="uz">
+<html lang="en">
 <head>
   <style>html,body{background:#000!important;}html.cmc-ok #view-login{display:none!important;}html.cmc-guest #view-shell{display:none!important;}html.cmc-guest #view-login{display:flex!important;}</style>
   <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}var h=document.documentElement,p=location.pathname.replace(/\/+$/,"")||"/";if(!t){h.classList.add("cmc-guest");if(p!=="/login")history.replaceState(null,"","/login");}else{h.classList.add("cmc-ok");if(p==="/"||p==="/login")history.replaceState(null,"","/shell");}})();</script>
@@ -1062,7 +1062,7 @@
       </div>
 
       <h1 class="login-title">Terminalga kirish</h1>
-      <p class="login-sub">Kirishdan so‘ng to‘g‘ridan-to‘g‘ri kompyuter shell ochiladi.</p>
+      <p class="login-sub">Sign in to open your live computer shell directly.</p>
 
       <!-- MCP Connector URL integrated right on Login -->
       <div class="mcp-strip">
@@ -1070,7 +1070,7 @@
           <span class="mcp-strip-label">Claude MCP Connector URL</span>
           <span class="mcp-strip-url" id="login-mcp-url">https://cmcomputer.vercel.app/mcp</span>
         </div>
-        <button type="button" class="icon-btn" id="btn-copy-login-mcp" title="MCP URL nusxalash">Copy</button>
+        <button type="button" class="icon-btn" id="btn-copy-login-mcp" title="Copy MCP URL">Copy</button>
       </div>
 
       <div class="field">
@@ -1084,7 +1084,7 @@
         <label for="login-pass">Parol / Sessiya tokeni</label>
         <div class="input-box">
           <input id="login-pass" type="password" placeholder="••••••••••••" autocomplete="current-password" />
-          <button type="button" class="input-eye" id="btn-toggle-pass" title="Ko'rsatish">
+          <button type="button" class="input-eye" id="btn-toggle-pass" title="Show">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
@@ -1124,20 +1124,20 @@
         </nav>
       </div>
       <div class="hr">
-        <div class="status-chip" title="WebSocket ulanish holati va ping">
+        <div class="status-chip" title="WebSocket connection status and ping">
           <span id="shell-status">OFF</span>
           <span id="shell-ping" style="color:#484f58">—</span>
         </div>
         <div class="hud-actions">
-          <button type="button" class="pending-badge" id="btn-pending-badge" title="Tasdiq kutayotgan MCP buyruqlar">
+          <button type="button" class="pending-badge" id="btn-pending-badge" title="Pending MCP commands awaiting approval">
             <span>!</span>
             <span id="pending-count">0</span>
           </button>
           <button type="button" class="hud-btn" id="btn-cmd-palette" title="Command Palette (Ctrl/Cmd+K)">⌘K</button>
-          <button type="button" class="hud-btn" id="btn-upload-trigger" title="Fayl yuklash (CWD ga)">↑</button>
-          <button type="button" class="hud-btn" id="btn-toggle-deck" title="Touch klaviatura paneli">⌨</button>
-          <button type="button" class="hud-btn" id="btn-toggle-inspector" title="Telemetry, MCP URL va Audit">≡</button>
-          <button type="button" class="hud-btn danger" id="btn-logout" title="Chiqish">×</button>
+          <button type="button" class="hud-btn" id="btn-upload-trigger" title="Upload file (to CWD)">↑</button>
+          <button type="button" class="hud-btn" id="btn-toggle-deck" title="Touch keyboard bar">⌨</button>
+          <button type="button" class="hud-btn" id="btn-toggle-inspector" title="Telemetry, MCP URL & Audit">≡</button>
+          <button type="button" class="hud-btn danger" id="btn-logout" title="Sign out">×</button>
         </div>
       </div>
     </header>
@@ -1148,18 +1148,18 @@
       <div class="session-tabs" id="session-tabs">
         <button type="button" class="sess-tab active" data-sess="main">main</button>
         <button type="button" class="sess-tab" data-sess="dev">dev</button>
-        <button type="button" class="sess-tab" id="btn-new-session" title="Yangi tmux session">+</button>
+        <button type="button" class="sess-tab" id="btn-new-session" title="New tmux session">+</button>
       </div>
       <div class="telem-group" id="hud-telemetry">
-        <span class="wb-pill wb-disk" title="Disk Ishlatilishi">
+        <span class="wb-pill wb-disk" title="Disk Usage">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
           <span id="hud-disk">—</span>
         </span>
-        <span class="wb-pill wb-cpu" title="CPU Yuklama">
+        <span class="wb-pill wb-cpu" title="CPU Load">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
           <span id="hud-cpu">—</span>
         </span>
-        <span class="wb-pill wb-ram" title="RAM Ishlatilishi">
+        <span class="wb-pill wb-ram" title="RAM Usage">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
           <span id="hud-ram">—</span>
         </span>
@@ -1167,15 +1167,15 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
           <span id="hud-wifi">—</span>
         </span>
-        <span class="wb-pill wb-vol" title="Audio Ovoz Balandligi">
+        <span class="wb-pill wb-vol" title="Audio Volume">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5z"/></svg>
           <span id="hud-vol">—</span>
         </span>
-        <span class="wb-pill wb-bat" id="hud-bat-wrap" title="Batareya">
+        <span class="wb-pill wb-bat" id="hud-bat-wrap" title="Battery">
           <svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="4" width="10" height="18" rx="2.5"/><rect x="10" y="2" width="4" height="2" rx="1"/></svg>
           <span id="hud-bat">—</span>
         </span>
-        <span class="wb-pill wb-clock" title="Kompyuter Vaqti">
+        <span class="wb-pill wb-clock" title="System Time">
           <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2" stroke="#000" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
           <span id="hud-clock">--:--</span>
         </span>
@@ -1189,14 +1189,14 @@
         <div class="approval-meta" id="approval-meta">DANGEROUS · cwd: /home/muhamad</div>
       </div>
       <div class="approval-actions">
-        <button type="button" class="btn-approve" id="btn-banner-approve">Ruxsat berish</button>
-        <button type="button" class="btn-deny" id="btn-banner-deny">Rad etish</button>
+        <button type="button" class="btn-approve" id="btn-banner-approve">Approve</button>
+        <button type="button" class="btn-deny" id="btn-banner-deny">Deny</button>
       </div>
     </div>
 
     <!-- Main Body: Terminal + Slide-over Inspector -->
     <div class="workspace-body">
-      <div id="terminal-container"><button type="button" class="scroll-bottom-btn" id="btn-scroll-bottom" title="Pastga tushish">↓ Pastga</button></div>
+      <div id="terminal-container"><button type="button" class="scroll-bottom-btn" id="btn-scroll-bottom" title="Scroll to bottom">↓ Bottom</button></div>
 
       <aside class="inspector-drawer" id="inspector-drawer">
         <div class="drawer-head">
@@ -1243,10 +1243,10 @@
           <!-- Pending Approvals -->
           <div>
             <div class="drawer-sec-title">
-              <span>Tasdiq kutayotgan buyruqlar</span>
+              <span>Pending Approvals</span>
             </div>
             <div class="drawer-box" id="drawer-pending-list">
-              <div style="color:var(--muted)">Bo‘sh</div>
+              <div style="color:var(--muted)">Empty</div>
             </div>
           </div>
 
@@ -1313,7 +1313,7 @@
     <section id="spa-history-pane" class="spa-pane">
       <div class="spa-bar">
         <span class="spa-search-pfx">/</span>
-        <input id="spa-hist-q" type="search" autocomplete="off" spellcheck="false" placeholder="cmd, reason, bugun/kecha, 10:38, 22-12-2026, slow, exit:1, cwd:dev..." />
+        <input id="spa-hist-q" type="search" autocomplete="off" spellcheck="false" placeholder="cmd, reason, today/yesterday, 10:38, 22-12-2026, slow, exit:1, cwd:dev..." />
         <button id="spa-hist-clr" class="spa-clr" type="button" title="clear (Esc)">×</button>
         <div class="spa-filters">
           <button class="spa-chip active" data-f="all" type="button">all</button>
@@ -1333,7 +1333,7 @@
   <!-- Command Palette Modal (Ctrl/Cmd+K) -->
   <div class="palette-backdrop" id="palette-backdrop">
     <div class="palette-box">
-      <input type="text" class="palette-input" id="palette-input" placeholder="Buyruq yoki amal qidirish..." autocomplete="off" />
+      <input type="text" class="palette-input" id="palette-input" placeholder="Search command or action..." autocomplete="off" />
       <div class="palette-list" id="palette-list"></div>
     </div>
   </div>
@@ -1528,13 +1528,13 @@
       const customHost = customHostInput.value.trim();
 
       if (!email || !password) {
-        loginErr.textContent = "Email va parol kiritilishi shart.";
+        loginErr.textContent = "Email and password are required.";
         loginErr.classList.add("visible");
         return;
       }
 
       btnLogin.disabled = true;
-      btnLogin.innerHTML = `<span>Ulanmoqda...</span>`;
+      btnLogin.innerHTML = `<span>Connecting...</span>`;
 
       try {
         let res = await fetch("/api/login", {
@@ -1551,7 +1551,7 @@
         }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(data.error || `Login xatosi (HTTP ${res.status})`);
+          throw new Error(data.error || `Login failed (HTTP ${res.status})`);
         }
 
         const rawCustom = customHost.replace(/^(https?|wss?):\/\//i, "").replace(/\/.*$/, "");
@@ -1570,11 +1570,11 @@
         passInput.value = "";
         enterShell();
       } catch (err) {
-        loginErr.textContent = err.message || "Serverga ulanib bo'lmadi";
+        loginErr.textContent = err.message || "Could not reach server";
         loginErr.classList.add("visible");
       } finally {
         btnLogin.disabled = false;
-        btnLogin.innerHTML = `<span>Shellga kirish</span><span>→</span>`;
+        btnLogin.innerHTML = `<span>Open Shell</span><span>→</span>`;
       }
     }
 
@@ -2015,9 +2015,9 @@
           .map((name) => {
             const isActive = name === state.activeSession;
             const closable = name !== "main" && name !== "dev";
-            return `<button type="button" class="sess-tab ${isActive ? "active" : ""}" data-sess="${esc(name)}"><span>${esc(name)}</span>${closable ? `<span class="sess-close" data-close-sess="${esc(name)}" title="Sessionni yopish">×</span>` : ""}</button>`;
+            return `<button type="button" class="sess-tab ${isActive ? "active" : ""}" data-sess="${esc(name)}"><span>${esc(name)}</span>${closable ? `<span class="sess-close" data-close-sess="${esc(name)}" title="Close session">×</span>` : ""}</button>`;
           })
-          .join("") + `<button type="button" class="sess-tab" id="btn-new-session" title="Yangi tmux session">+</button>`;
+          .join("") + `<button type="button" class="sess-tab" id="btn-new-session" title="New tmux session">+</button>`;
 
       const activeBtn = sessionTabsEl.querySelector(".sess-tab.active");
       if (activeBtn) {
@@ -2078,7 +2078,7 @@
       if (!btn) return;
       if (btn.id === "btn-new-session") {
         const nextNum = knownSessions.length + 1;
-        const name = prompt("Yangi tmux session nomi (masalan: ai, build, logs):", `s${nextNum}`);
+        const name = prompt("New tmux session name (e.g. ai, build, logs):", `s${nextNum}`);
         if (name && name.trim()) {
           const clean = name.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
           if (clean) {
@@ -2161,7 +2161,7 @@
             (m, idx) =>
               `<button type="button" class="dk-btn macro" data-macro-idx="${idx}">${esc(m.label)}</button>`
           )
-          .join("") + `<button type="button" class="dk-btn macro" id="btn-add-macro" title="Macro qo'shish">+ macro</button>`;
+          .join("") + `<button type="button" class="dk-btn macro" id="btn-add-macro" title="Add macro">+ macro</button>`;
     }
 
     deckMacros.addEventListener("click", (e) => {
@@ -2170,7 +2170,7 @@
       if (btn.id === "btn-add-macro") {
         const label = prompt("Tugma nomi (masalan: deploy):");
         if (!label) return;
-        const cmd = prompt("Yuboriladigan buyruq (Enter avtomatik qo'shiladi):", label);
+        const cmd = prompt("Command to send (Enter is appended automatically):", label);
         if (!cmd) return;
         state.macros.push({ label: label.trim(), cmd: cmd.endsWith("\n") ? cmd : cmd + "\n" });
         saveState();
@@ -2232,7 +2232,7 @@
 
       const listEl = document.getElementById("drawer-pending-list");
       if (pendingItems.length === 0) {
-        listEl.innerHTML = `<div style="color:var(--muted)">Tasdiq kutayotgan buyruq yo‘q</div>`;
+        listEl.innerHTML = `<div style="color:var(--muted)">No pending approvals</div>`;
       } else {
         listEl.innerHTML = pendingItems
           .map(
@@ -2241,8 +2241,8 @@
             <div style="color:var(--red);font-weight:700">${esc(p.command)}</div>
             <div style="color:var(--muted);font-size:10px;margin:3px 0">${esc(p.cwd)} · ${esc(p.reason || "")}</div>
             <div style="display:flex;gap:6px;margin-top:4px">
-              <button type="button" class="btn-approve" data-pid="${esc(p.id)}" data-act="approve">Ruxsat</button>
-              <button type="button" class="btn-deny" data-pid="${esc(p.id)}" data-act="deny">Rad etish</button>
+              <button type="button" class="btn-approve" data-pid="${esc(p.id)}" data-act="approve">Approve</button>
+              <button type="button" class="btn-deny" data-pid="${esc(p.id)}" data-act="deny">Deny</button>
             </div>
           </div>`
           )
@@ -2328,7 +2328,7 @@
     function renderAuditList(records) {
       const el = document.getElementById("drawer-audit-list");
       if (!records || records.length === 0) {
-        el.innerHTML = `<div style="color:var(--muted)">Hali buyruq yo‘q</div>`;
+        el.innerHTML = `<div style="color:var(--muted)">No commands yet</div>`;
         return;
       }
       el.innerHTML = records
@@ -2468,7 +2468,7 @@
             body: JSON.stringify({ filename: file.name, contentBase64: b64 }),
           });
           const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Yuklash xatosi");
+          if (!res.ok) throw new Error(data.error || "Upload failed");
           if (ws && ws.readyState === WebSocket.OPEN) {
             ws.send(`# Uploaded: ${data.path}\r`);
           }
@@ -2485,16 +2485,16 @@
       { title: "Qayta ulanish (Reconnect WebSocket)", hint: "ws", run: () => connectWebSocket(state.activeSession) },
       { title: "Terminalni tozalash (Clear)", hint: "Ctrl+L", run: () => { term?.clear(); ws?.send("\x0c"); } },
       { title: "Claude MCP URL nusxalash", hint: "/mcp", run: () => navigator.clipboard.writeText(state.mcpUrl) },
-      { title: "System & MCP Inspector ochish/yopish", hint: "drawer", run: () => toggleInspector() },
-      { title: "Fayl yuklash (Device → Computer CWD)", hint: "upload", run: () => hiddenFileInput.click() },
-      { title: "Yangi terminal session ochish", hint: "tmux", run: () => document.getElementById("btn-new-session")?.click() },
-      { title: "Joriy sessionni yopish (Kill tmux session)", hint: "kill", run: async () => {
-        if (confirm(`'${state.activeSession}' sessionini o'chirasizmi?`)) {
+      { title: "Toggle System & MCP Inspector", hint: "drawer", run: () => toggleInspector() },
+      { title: "Upload file (Device → Computer CWD)", hint: "upload", run: () => hiddenFileInput.click() },
+      { title: "Open new terminal session", hint: "tmux", run: () => document.getElementById("btn-new-session")?.click() },
+      { title: "Close current session (Kill tmux session)", hint: "kill", run: async () => {
+        if (confirm(`Kill session '${state.activeSession}'?`)) {
           await apiFetch(`/api/sessions/${encodeURIComponent(state.activeSession)}`, { method: "DELETE" });
           startShell("main");
         }
       }},
-      { title: "Chiqish (Sign Out)", hint: "auth", run: logout },
+      { title: "Sign Out", hint: "auth", run: logout },
     ];
 
     function openPalette() {
@@ -2726,7 +2726,7 @@
       }
       const dm = Number(it.durationMs), dt = Number.isFinite(dm) ? `${fmtDur(dm)} ${Math.round(dm)}ms ${dm>=1000?"slow sekin":dm<100?"fast tez":""}` : "";
       const failed = it.ok === false || (typeof it.exitCode === "number" && it.exitCode !== 0);
-      const status = failed ? "fail error failed xato" : "ok success pass";
+      const status = failed ? "fail error failed" : "ok success pass";
       const fields = {
         reason: String(it.reason || "").toLowerCase(), cmd: String(it.command || "").toLowerCase(),
         cwd: String(it.cwd || "").toLowerCase(), risk: String(it.riskLevel || "").toLowerCase(),
@@ -2893,7 +2893,7 @@
   <div class="dm-backdrop" id="dm-modal-backdrop">
     <div class="dm-box">
       <div class="dm-title"><span>DANGER MODE</span><button type="button" id="dm-close-x" class="dm-cancel" style="padding:1px 6px">×</button></div>
-      <div class="dm-sub">Yoqilganda guard filtri vaqtincha o'chadi va hamma buyruq /access kutmasdan ishlaydi. Muddat tugagach avtomatik qulflanadi.</div>
+      <div class="dm-sub">Temporarily disables the guard filter so all commands run without waiting for /access. Automatically re-locks when the timer expires.</div>
       <div class="dm-presets" id="dm-presets">
         <button type="button" class="dm-chip" data-sec="5">5s</button>
         <button type="button" class="dm-chip" data-sec="30">30s</button>
@@ -2903,7 +2903,7 @@
         <button type="button" class="dm-chip" data-sec="custom">custom</button>
       </div>
       <div class="dm-row" id="dm-custom-row" style="display:none">
-        <input type="number" id="dm-custom-val" class="dm-input" min="5" value="10" placeholder="Miqdor" />
+        <input type="number" id="dm-custom-val" class="dm-input" min="5" value="10" placeholder="Amount" />
         <select id="dm-custom-unit" class="dm-select">
           <option value="1">sec</option>
           <option value="60" selected>min</option>
@@ -2911,7 +2911,7 @@
         </select>
       </div>
       <div class="dm-row">
-        <input type="password" id="dm-pass" class="dm-input" placeholder="Login paroli" autocomplete="current-password" />
+        <input type="password" id="dm-pass" class="dm-input" placeholder="Login password" autocomplete="current-password" />
       </div>
       <div class="dm-err" id="dm-err"></div>
       <div class="dm-acts">
@@ -2955,7 +2955,7 @@
         expiresMs = 0;
         btn.classList.remove("active");
         btn.textContent = "danger:off";
-        btn.title = "Danger Mode yoqish (parol talab qilinadi)";
+        btn.title = "Enable Danger Mode (password required)";
       }
     }
     async function pollDm() {
@@ -2991,7 +2991,7 @@
     async function doEnable() {
       errEl.style.display = "none";
       const password = passEl.value;
-      if (!password) { errEl.textContent = "Parol kiriting."; errEl.style.display = "block"; return; }
+      if (!password) { errEl.textContent = "Enter your password."; errEl.style.display = "block"; return; }
       const durationSec = selPreset === "custom"
         ? Math.max(5, Math.round((Number(customVal.value) || 60) * (Number(customUnit.value) || 1)))
         : Math.max(5, Number(selPreset) || 60);

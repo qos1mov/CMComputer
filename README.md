@@ -23,6 +23,8 @@ All four routes live in a single zero-reload SPA (`index.html`), rewritten by `v
 - **Files & search:** `read_file`, `write_file`, `patch_file`, `list_dir`, `search_files`, `read_file_base64`, `write_file_base64`
 - **Docs & history:** `get_docs`, `get_recent_commands`
 
+- **Adaptive language rule (`docs/AI_GUIDE.md`):** AI assistants must automatically reply in whatever language the user writes in (Uzbek, English, Russian, etc.).
+
 ## Multi-Layer Guard & Approval Flow
 
 `src/danger.js` inspects every `run_command` and `start_job` across 4 layers while leaving normal everyday commands (`ls`, `cat`, `git status`, `git diff`, `node --check`, `npm run build`) unblocked:
