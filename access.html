@@ -188,7 +188,7 @@
     const notifyBtn = document.getElementById("notifyBtn");
     const seenIds = new Set();
     let firstLoad = true;
-    let lastSig = "";
+    let lastSig = null;
 
     function tok() { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; }
     function out() { localStorage.removeItem("cmc_token"); localStorage.removeItem("cmc_ws_token"); location.replace("/login?next=/access"); }

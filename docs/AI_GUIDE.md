@@ -40,3 +40,11 @@ CMC kompyuteringni AI (Gemini / Claude) orqali to'liq boshqarish uchun mo'ljalla
 - If the owner denies, stop immediately and do NOT retry.
 - If 12s pass with no response (`⏳ RUXSAT KUTILYAPTI`), **do NOT loop** — tell the owner to approve on `https://cmcomputer.vercel.app/access` and wait for their reply.
 
+## QAT'IY LINK QOIDASI (Direct URL ONLY)
+- Foydalanuvchiga link berganda **HAR DOIM** to'g'ridan-to'g'ri aniq URL bering:
+  - Ruxsat berish: `[https://cmcomputer.vercel.app/access](https://cmcomputer.vercel.app/access)`
+  - Terminal: `https://cmcomputer.vercel.app/shell`
+  - Tarix: `https://cmcomputer.vercel.app/history`
+  - Login: `https://cmcomputer.vercel.app/login`
+- **HECH QACHON** `https://www.google.com/search?q=...` yoki qidiruv redirect linkini bermang! Har doim faqat `https://cmcomputer.vercel.app/...` ko'rinishidagi toza, to'g'ri havolani chiqaring.
+

@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="uz">
 <head>
-  <style>html,body{background:#000!important;}html.cmc-hide body{visibility:hidden!important;background:#000!important;}html.cmc-ok #view-login{display:none!important;}</style>
-  <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}var h=document.documentElement;if(!t){h.classList.add("cmc-hide");location.replace("/login?next=/shell");}else if(location.pathname==="/"){h.classList.add("cmc-hide");location.replace("/shell");}else{h.classList.add("cmc-ok");}})();</script>
+  <style>html,body{background:#000!important;}html.cmc-ok #view-login{display:none!important;}html.cmc-guest #view-shell{display:none!important;}html.cmc-guest #view-login{display:flex!important;}</style>
+  <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}var h=document.documentElement,p=location.pathname.replace(/\/+$/,"")||"/";if(!t){h.classList.add("cmc-guest");if(p!=="/login")history.replaceState(null,"","/login");}else{h.classList.add("cmc-ok");if(p==="/"||p==="/login")history.replaceState(null,"","/shell");}})();</script>
   <meta charset="utf-8" />
   <meta name="color-scheme" content="dark" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -527,7 +527,87 @@
       .wb-cpu, .wb-bat { display: none !important; }
       .telem-group { gap: 6px; }
       .sess-tab { padding: 0 6px; }
+      .h-dur, .h-ts-date, .acc-hint { display: none; }
     }
+
+    /* === SINGLE-FILE SPA PANES (ZERO RELOAD) === */
+    .spa-pane { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; overflow: hidden; }
+    .spa-pane.active { display: flex; }
+    #spa-access-pane, #spa-history-pane {
+      background: #000000; color: #d4d8e0; font-family: var(--mono); font-size: 11px;
+      overflow-y: auto; scrollbar-gutter: stable;
+    }
+    .spa-bar {
+      position: sticky; top: 0; z-index: 20; height: 26px; min-height: 26px;
+      display: flex; align-items: stretch; background: #000; border-bottom: 1px solid #16161a; flex-shrink: 0;
+    }
+    .spa-bar-info { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 8px; font-size: 10.5px; color: #6e7681; }
+    .spa-notify-btn { background: transparent; border: 0; color: #6e7681; font-family: var(--mono); font-size: 10.5px; cursor: pointer; padding: 0 6px; height: 26px; }
+    .spa-notify-btn:hover { color: #d4d8e0; }
+    .spa-notify-btn.on { color: #73daca; }
+    .spa-search-pfx { display: inline-flex; align-items: center; padding: 0 4px 0 8px; color: #7aa2f7; font-size: 11px; user-select: none; }
+    .spa-bar input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; color: #d4d8e0; font-family: var(--mono); font-size: 11px; padding: 0 6px 0 2px; outline: none; }
+    .spa-bar input::placeholder { color: #484f58; }
+    .spa-clr { display: none; align-items: center; justify-content: center; width: 24px; height: 100%; background: transparent; border: 0; color: #484f58; font-family: var(--mono); font-size: 12px; cursor: pointer; }
+    .spa-clr.show { display: inline-flex; }
+    .spa-clr:hover { color: #d4d8e0; }
+    .spa-filters { display: flex; align-items: stretch; border-left: 1px solid #16161a; }
+    .spa-chip { padding: 0 8px; background: transparent; border: 0; border-right: 1px solid #16161a; color: #6e7681; font-family: var(--mono); font-size: 10.5px; cursor: pointer; }
+    .spa-chip:last-child { border-right: 0; }
+    .spa-chip:hover { color: #d4d8e0; background: #070709; }
+    .spa-chip.active { color: #7aa2f7; background: rgba(122,162,247,0.08); }
+    .sh-cmd { color: #7aa2f7; } .sh-danger { color: #f7768e; } .sh-flag { color: #7dcfff; }
+    .sh-str { color: #9ece6a; } .sh-op { color: #bb9af7; } .sh-path { color: #e0af68; }
+    .sh-var { color: #2ac3de; } .sh-cmt { color: #565f89; font-style: italic; }
+    .acc-item { border-bottom: 1px solid #16161a; padding: 9px 10px; background: #000; transition: background .14s ease, opacity .2s ease, transform .2s ease; }
+    .acc-item:hover { background: #070709; }
+    .acc-item.removing { opacity: 0; transform: translateX(8px); }
+    .acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .acc-trow { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .acc-rdot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: #e0af68; }
+    .acc-rdot.danger { background: #f7768e; }
+    .acc-reason { color: #d4d8e0; font-weight: 500; }
+    .acc-meta { display: flex; align-items: center; gap: 10px; color: #6e7681; font-size: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+    .acc-risk { color: #e0af68; } .acc-risk.danger { color: #f7768e; }
+    .acc-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .acc-btn { height: 24px; padding: 0 11px; background: transparent; border: 1px solid #16161a; color: #d4d8e0; font-family: var(--mono); font-size: 10.5px; cursor: pointer; }
+    .acc-btn.ok { border-color: rgba(115,218,202,0.5); color: #73daca; }
+    .acc-btn.ok:hover:not(:disabled) { background: rgba(115,218,202,0.12); border-color: #73daca; }
+    .acc-btn.no { border-color: rgba(247,118,142,0.5); color: #f7768e; }
+    .acc-btn.no:hover:not(:disabled) { background: rgba(247,118,142,0.12); border-color: #f7768e; }
+    .acc-btn:disabled { opacity: 0.4; cursor: default; }
+    .acc-hint { color: #484f58; font-size: 10px; margin-left: auto; }
+    .h-item { border-bottom: 1px solid #16161a; background: #000; contain: layout style; }
+    .h-row { width: 100%; display: flex; align-items: center; gap: 7px; padding: 5px 8px; background: transparent; border: 0; color: #d4d8e0; font-family: var(--mono); font-size: 11px; line-height: 1.35; text-align: left; cursor: pointer; transition: background .12s ease; }
+    .h-row:hover { background: #070709; }
+    .h-item.open .h-row { background: #09090c; }
+    .h-chev { color: #484f58; width: 12px; height: 12px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; transition: transform .2s cubic-bezier(.22,1,.36,1), color .12s ease; }
+    .h-chev svg { width: 11px; height: 11px; display: block; }
+    .h-item.open .h-chev { transform: rotate(90deg); color: #7aa2f7; }
+    .h-sdot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: #73daca; }
+    .h-sdot.fail { background: #f7768e; } .h-sdot.warn { background: #e0af68; }
+    .h-reason { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .h-item.open .h-reason { white-space: normal; word-break: break-word; }
+    .h-rmeta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: 10px; color: #484f58; font-variant-numeric: tabular-nums; }
+    .h-dur { color: #6e7681; }
+    .h-ts { display: inline-flex; align-items: center; gap: 5px; }
+    .h-ts-clock { color: #d4d8e0; font-weight: 500; }
+    .h-ts-date { color: #484f58; }
+    .h-pwrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s cubic-bezier(.22,1,.36,1); }
+    .h-item.open .h-pwrap { grid-template-rows: 1fr; }
+    .h-pinner { overflow: hidden; }
+    .h-panel { padding: 4px 8px 8px 27px; background: #020203; border-top: 1px solid #111115; }
+    .h-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 10px; color: #6e7681; margin-bottom: 5px; }
+    .h-meta strong { color: #d4d8e0; font-weight: 500; }
+    .h-ok { color: #73daca; } .h-fail { color: #f7768e; } .h-warn { color: #e0af68; }
+    .h-cmdbox { position: relative; background: #000; border: 1px solid #16161a; padding: 6px 46px 6px 8px; overflow-x: auto; margin-bottom: 4px; }
+    .h-cmdbox pre { margin: 0; color: #d4d8e0; font-family: var(--mono); font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .h-copy { position: absolute; top: 4px; right: 4px; height: 18px; padding: 0 5px; background: #050507; border: 1px solid #16161a; color: #6e7681; font-family: var(--mono); font-size: 9.5px; cursor: pointer; }
+    .h-copy:hover { color: #d4d8e0; border-color: #24242b; }
+    .h-copy.copied { color: #73daca; border-color: #73daca; }
+    .spa-empty { padding: 18px 10px; color: #484f58; font-size: 11px; border-bottom: 1px solid #16161a; display: flex; justify-content: space-between; align-items: center; }
+    .spa-sentinel { text-align: center; color: #484f58; font-size: 10px; padding: 8px 0; min-height: 24px; }
+    .nav-pcount { color: #e0af68; font-size: 10px; margin-left: 3px; }
 
     .pending-badge {
       display: none;
@@ -992,10 +1072,10 @@
     <header class="hud-bar">
       <div class="hl">
         <span class="dot" id="shell-dot"></span>
-        <nav class="cmc-nav">
-          <a href="/shell" class="active">shell</a>
-          <a href="/access">access</a>
-          <a href="/history">history</a>
+        <nav class="cmc-nav" id="spa-nav">
+          <a href="/shell" data-spa="shell" class="active">shell</a>
+          <a href="/access" data-spa="access">access<span id="nav-pcount" class="nav-pcount"></span></a>
+          <a href="/history" data-spa="history">history</a>
         </nav>
       </div>
       <div class="hr">
@@ -1017,6 +1097,7 @@
       </div>
     </header>
 
+    <div id="spa-shell-pane" class="spa-pane active">
     <!-- Slim 24px Sub-Bar: tmux sessions + subtle telemetry -->
     <div class="sub-bar">
       <div class="session-tabs" id="session-tabs">
@@ -1168,6 +1249,33 @@
       </div>
       <div class="deck-row" id="deck-macros"></div>
     </div>
+    </div>
+
+    <section id="spa-access-pane" class="spa-pane">
+      <div class="spa-bar">
+        <div class="spa-bar-info">
+          <span id="spa-acc-count">0 pending</span>
+          <button id="spa-acc-notify" class="spa-notify-btn" type="button">notify</button>
+        </div>
+      </div>
+      <div id="spa-acc-list"><div class="spa-empty">loading...</div></div>
+    </section>
+
+    <section id="spa-history-pane" class="spa-pane">
+      <div class="spa-bar">
+        <span class="spa-search-pfx">/</span>
+        <input id="spa-hist-q" type="search" autocomplete="off" spellcheck="false" placeholder="cmd, reason, bugun/kecha, 10:38, 22-12-2026, slow, exit:1, cwd:dev..." />
+        <button id="spa-hist-clr" class="spa-clr" type="button" title="clear (Esc)">×</button>
+        <div class="spa-filters">
+          <button class="spa-chip active" data-f="all" type="button">all</button>
+          <button class="spa-chip" data-f="fail" type="button">fail</button>
+          <button class="spa-chip" data-f="write" type="button">write</button>
+          <span id="spa-hist-count" style="display:inline-flex;align-items:center;padding:0 7px;color:#484f58;font-size:10px;font-variant-numeric:tabular-nums;">0</span>
+        </div>
+      </div>
+      <div id="spa-hist-list"><div class="spa-empty">loading...</div></div>
+      <div id="spa-hist-sent" class="spa-sentinel"></div>
+    </section>
   </div>
 
   <!-- Hidden file upload input -->
@@ -2309,6 +2417,291 @@
     if (state.token) {
       enterShell();
     }
+  </script>
+  <script>
+  (function () {
+    const PANES = {
+      shell: document.getElementById("spa-shell-pane"),
+      access: document.getElementById("spa-access-pane"),
+      history: document.getElementById("spa-history-pane")
+    };
+    const navLinks = Array.from(document.querySelectorAll("#spa-nav a[data-spa]"));
+    const navPcount = document.getElementById("nav-pcount");
+    let currentTab = "shell";
+    function tok() { try { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch { return ""; } }
+    function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+    function pad2(n) { return String(n).padStart(2, "0"); }
+    function fmtParts(iso) {
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return { clock: "", date: "", full: "" };
+        const clock = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+        const date = `${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`;
+        return { clock, date, full: `${clock} ${date}` };
+      } catch { return { clock: "", date: "", full: "" }; }
+    }
+    function fmtDur(ms) {
+      const n = Number(ms);
+      if (!Number.isFinite(n)) return "";
+      return n < 1000 ? `${Math.round(n)}ms` : `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}s`;
+    }
+    const DANGER_CMDS = new Set(["sudo","rm","kill","pkill","killall","chmod","chown","dd","mkfs","reboot","shutdown"]);
+    const TOKEN_RE = /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(&&|\|\||\|>>|>>|<<|2>&1|&>|[|;&><])|(\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)|(--?[A-Za-z0-9][A-Za-z0-9_-]*)|(https?:\/\/[^\s]+|\/[A-Za-z0-9._\-/]+)|([A-Za-z_][A-Za-z0-9._-]*)/g;
+    function hlFish(raw) {
+      const src = String(raw || ""); let out = "", last = 0, expectCmd = true, m;
+      TOKEN_RE.lastIndex = 0;
+      while ((m = TOKEN_RE.exec(src)) !== null) {
+        const b = src.slice(last, m.index);
+        if (b) { out += esc(b); if (b.includes("\n")) expectCmd = true; }
+        const [full, cmt, str, op, v, flag, pth, word] = m;
+        if (cmt) out += `<span class="sh-cmt">${esc(cmt)}</span>`;
+        else if (str) { out += `<span class="sh-str">${esc(str)}</span>`; expectCmd = false; }
+        else if (op) { out += `<span class="sh-op">${esc(op)}</span>`; if (op === "|" || op === "&&" || op === "||" || op === ";") expectCmd = true; }
+        else if (v) { out += `<span class="sh-var">${esc(v)}</span>`; expectCmd = false; }
+        else if (flag) { out += `<span class="sh-flag">${esc(flag)}</span>`; expectCmd = false; }
+        else if (pth) { out += `<span class="sh-path">${esc(pth)}</span>`; expectCmd = false; }
+        else if (word) {
+          if (expectCmd) {
+            out += `<span class="${DANGER_CMDS.has(word) ? "sh-danger" : "sh-cmd"}">${esc(word)}</span>`;
+            expectCmd = (word === "sudo" || word === "env" || word === "time" || word === "nohup");
+          } else out += esc(word);
+        }
+        last = m.index + full.length;
+      }
+      if (last < src.length) out += esc(src.slice(last));
+      return out;
+    }
+
+    const accList = document.getElementById("spa-acc-list");
+    const accCount = document.getElementById("spa-acc-count");
+    const accNotify = document.getElementById("spa-acc-notify");
+    const accSeen = new Set();
+    let accFirst = true, accSig = null;
+    function updNotify() {
+      const ok = typeof Notification !== "undefined" && Notification.permission === "granted";
+      accNotify.classList.toggle("on", ok);
+      accNotify.textContent = ok ? "notify:on" : "notify";
+    }
+    accNotify.addEventListener("click", async () => { if (typeof Notification !== "undefined") try { await Notification.requestPermission(); } catch {} updNotify(); });
+    updNotify();
+    async function accLoad() {
+      const t = tok(); if (!t) return;
+      try {
+        const r = await fetch("/api/pending", { headers: { Authorization: "Bearer " + t }, cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        const items = Array.isArray(d.pending) ? d.pending : [];
+        accCount.textContent = items.length + " pending";
+        accCount.style.color = items.length ? "#e0af68" : "#6e7681";
+        navPcount.textContent = items.length ? ` (${items.length})` : "";
+        if (!accFirst && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          for (const it of items) if (!accSeen.has(it.id)) new Notification("CMC /access", { body: it.reason || String(it.command || "").slice(0, 80) });
+        }
+        items.forEach(it => accSeen.add(it.id)); accFirst = false;
+        const sig = items.map(it => it.id).join(",");
+        if (sig === accSig) return;
+        accSig = sig;
+        if (!items.length) { accList.innerHTML = '<div class="spa-empty"><span>queue empty</span><span style="color:#73daca">ready</span></div>'; return; }
+        accList.innerHTML = items.map(it => {
+          const isDanger = String(it.riskLevel || "").toLowerCase() === "dangerous";
+          const ts = fmtParts(it.createdAt);
+          return `<div class="acc-item" data-id="${esc(it.id)}">
+            <div class="acc-head"><div class="acc-trow"><span class="acc-rdot${isDanger?" danger":""}"></span><span class="acc-reason">${esc(it.reason || "(no reason)")}</span></div>
+            <span class="acc-meta"><span class="acc-risk${isDanger?" danger":""}">${esc(it.riskLevel || "dangerous")}</span><span>${esc(it.cwd || "-")}</span>${ts.clock?`<span style="color:#d4d8e0">${esc(ts.clock)}</span> <span style="color:#484f58">${esc(ts.date)}</span>`:""}</span></div>
+            <div class="h-cmdbox"><button class="h-copy" type="button">copy</button><pre data-raw="${esc(it.command || "")}">${hlFish(it.command || "")}</pre></div>
+            <div class="acc-acts"><button class="acc-btn ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button><button class="acc-btn no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button><span class="acc-hint">${esc(it.id)}</span></div></div>`;
+        }).join("");
+      } catch (e) { if (accSig === null) accList.innerHTML = `<div class="spa-empty">offline (${esc(e.message)})</div>`; }
+    }
+    accList.addEventListener("click", async (ev) => {
+      const cp = ev.target.closest(".h-copy");
+      if (cp) { const pre = cp.parentElement.querySelector("pre"); if (pre) navigator.clipboard?.writeText(pre.dataset.raw || pre.textContent || "").then(() => { cp.textContent = "ok"; cp.classList.add("copied"); setTimeout(() => { cp.textContent = "copy"; cp.classList.remove("copied"); }, 1200); }); return; }
+      const b = ev.target.closest("button.acc-btn"); if (!b) return;
+      const t = tok(); if (!t) return;
+      const card = b.closest(".acc-item"); card.querySelectorAll("button.acc-btn").forEach(x => x.disabled = true); card.classList.add("removing");
+      await fetch(`/api/pending/${encodeURIComponent(b.dataset.id)}/${b.dataset.op}`, { method: "POST", headers: { Authorization: "Bearer " + t } });
+      setTimeout(() => { accSig = null; accLoad(); }, 160);
+    });
+
+    const histPane = document.getElementById("spa-history-pane");
+    const histList = document.getElementById("spa-hist-list");
+    const histSent = document.getElementById("spa-hist-sent");
+    const histQ = document.getElementById("spa-hist-q");
+    const histClr = document.getElementById("spa-hist-clr");
+    const histCount = document.getElementById("spa-hist-count");
+    const histChips = Array.from(histPane.querySelectorAll(".spa-chip"));
+    const DAYS_EN = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+    const DAYS_UZ = ["yakshanba","dushanba","seshanba","chorshanba","payshanba","juma","shanba"];
+    const MONTHS_EN = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+    const MONTHS_UZ = ["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
+    const hOpen = new Set(), hMap = new Map();
+    let hOrder = [], hTotal = null, hMore = true, hLoading = false, hInit = false, hFilter = "all", hPrefetch = false;
+    function normC(s) { return String(s || "").toLowerCase().replace(/[\s\-_/:.,;'"`()\[\]{}]+/g, ""); }
+    function fuzzySub(n, h) { if (n.length < 3) return false; let i = 0; for (let j = 0; j < h.length && i < n.length; j++) if (h[j] === n[i]) i++; return i === n.length; }
+    function hKey(it) { return `${it.at || ""}|${String(it.reason || "").slice(0,48)}|${String(it.command || "").length}`; }
+    function hIdx(it) {
+      if (it._idx) return it._idx;
+      const d = it.at ? new Date(it.at) : null, valid = d && !Number.isNaN(d.getTime());
+      const ts = fmtParts(it.at), iso = String(it.at || "").toLowerCase();
+      const dateDot = ts.date.replace(/-/g, "."), dateSlash = ts.date.replace(/-/g, "/");
+      const dateIso = valid ? `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}` : "";
+      let rel = "";
+      if (valid) {
+        const now = new Date(), sd = (a,b) => a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+        const yest = new Date(now); yest.setDate(now.getDate()-1);
+        const hr = d.getHours();
+        const part = hr>=5&&hr<12 ? "morning ertalab" : hr>=12&&hr<18 ? "afternoon kunduz" : hr>=18&&hr<22 ? "evening kechqurun" : "night tun";
+        rel = [sd(d,now)?"today bugun":"", sd(d,yest)?"yesterday kecha":"", DAYS_EN[d.getDay()], DAYS_UZ[d.getDay()], MONTHS_EN[d.getMonth()], MONTHS_UZ[d.getMonth()], part].filter(Boolean).join(" ");
+      }
+      const dm = Number(it.durationMs), dt = Number.isFinite(dm) ? `${fmtDur(dm)} ${Math.round(dm)}ms ${dm>=1000?"slow sekin":dm<100?"fast tez":""}` : "";
+      const failed = it.ok === false || (typeof it.exitCode === "number" && it.exitCode !== 0);
+      const status = failed ? "fail error failed xato" : "ok success pass";
+      const fields = {
+        reason: String(it.reason || "").toLowerCase(), cmd: String(it.command || "").toLowerCase(),
+        cwd: String(it.cwd || "").toLowerCase(), risk: String(it.riskLevel || "").toLowerCase(),
+        exit: it.exitCode != null ? String(it.exitCode) : "",
+        time: `${ts.clock} ${ts.clock.slice(0,5)} ${rel}`.toLowerCase(),
+        date: `${ts.date} ${dateDot} ${dateSlash} ${dateIso} ${rel}`.toLowerCase(),
+        dur: dt.toLowerCase(), status, out: `${it.stdout || ""} ${it.stderr || ""}`.slice(0,500).toLowerCase()
+      };
+      const full = [fields.reason, fields.cmd, fields.cwd, fields.risk, it.exitCode!=null?`exit ${it.exitCode}`:"", status, fields.dur, ts.full, dateDot, dateSlash, dateIso, iso, rel, fields.out].join("\n").toLowerCase();
+      return (it._idx = { fields, full, compact: normC(full) });
+    }
+    function hMatch(it) {
+      if (hFilter === "fail" && it.ok !== false && it.exitCode === 0) return false;
+      if (hFilter === "write") { const rl = String(it.riskLevel || "").toLowerCase(); if (rl !== "hard_write" && rl !== "dangerous" && rl !== "write") return false; }
+      const q = histQ.value.trim().toLowerCase(); if (!q) return true;
+      const idx = hIdx(it);
+      return q.split(/\s+/).filter(Boolean).every(term => {
+        const c = term.indexOf(":");
+        if (c > 1 && c < term.length - 1) {
+          const al = { command:"cmd", dir:"cwd", path:"cwd", r:"reason", err:"status", code:"exit", t:"time", d:"date", ms:"dur" };
+          const f = idx.fields[al[term.slice(0,c)] || term.slice(0,c)];
+          if (f !== undefined) { const v = term.slice(c+1); return f.includes(v) || normC(f).includes(normC(v)); }
+        }
+        if (idx.full.includes(term)) return true;
+        const nt = normC(term);
+        return (nt.length >= 2 && idx.compact.includes(nt)) || (nt.length >= 4 && fuzzySub(nt, idx.compact));
+      });
+    }
+    function hRow(it, k) {
+      const open = hOpen.has(k), failed = it.ok === false || (typeof it.exitCode === "number" && it.exitCode !== 0);
+      const risk = String(it.riskLevel || "unknown"), warn = !failed && (risk === "hard_write" || risk === "dangerous");
+      const dur = fmtDur(it.durationMs), ts = fmtParts(it.at);
+      const tip = [it.reason?`reason: ${it.reason}`:"", `time: ${ts.full||"-"}`, `exit: ${it.exitCode??"-"} | dur: ${dur||"-"} | risk: ${risk}`, `cwd: ${it.cwd||"-"}`, String(it.command||"").slice(0,140)].filter(Boolean).join("\n");
+      return `<div class="h-item${open?" open":""}" data-k="${esc(k)}">
+        <button class="h-row" type="button" title="${esc(tip)}">
+          <span class="h-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+          <span class="h-sdot${failed?" fail":warn?" warn":""}"></span>
+          <span class="h-reason">${esc(it.reason || "(no reason)")}</span>
+          <span class="h-rmeta">${dur?`<span class="h-dur">${esc(dur)}</span>`:""}<span class="h-ts"><span class="h-ts-clock">${esc(ts.clock)}</span><span class="h-ts-date">${esc(ts.date)}</span></span></span>
+        </button>
+        <div class="h-pwrap"><div class="h-pinner"><div class="h-panel">
+          <div class="h-meta"><span>exit <strong class="${failed?"h-fail":"h-ok"}">${esc(it.exitCode??"-")}</strong></span>${dur?`<span>time <strong>${esc(dur)}</strong></span>`:""}<span>risk <strong class="${warn?"h-warn":""}">${esc(risk)}</strong></span><span>cwd <strong>${esc(it.cwd||"-")}</strong></span></div>
+          <div class="h-cmdbox"><button class="h-copy" type="button">copy</button><pre>${open?hlFish(it.command):""}</pre></div>
+        </div></div></div></div>`;
+    }
+    function hRender() {
+      const keys = hOrder.filter(k => hMatch(hMap.get(k)));
+      histList.innerHTML = keys.length ? keys.map(k => hRow(hMap.get(k), k)).join("") : `<div class="spa-empty">${hOrder.length?"no matches":"empty"}</div>`;
+      histCount.textContent = hTotal != null ? `${keys.length}/${hTotal}` : `${keys.length}`;
+      histSent.textContent = hInit && !hMore && hOrder.length ? "end" : "";
+    }
+    async function hFetch(limit, offset) {
+      const t = tok(); if (!t) return null;
+      const r = await fetch(`/api/commands?limit=${limit}&offset=${offset}`, { headers: { Authorization: "Bearer " + t }, cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }
+    async function hPoll() {
+      const t = tok(); if (!t) return;
+      try {
+        const lim = hInit ? 20 : 200;
+        const d = await hFetch(lim, 0); if (!d) return;
+        const items = Array.isArray(d.commands) ? d.commands : [];
+        if (typeof d.total === "number") hTotal = d.total;
+        if (!hInit) {
+          for (const it of items) { const k = hKey(it); if (!hMap.has(k)) { hMap.set(k, it); hOrder.push(k); } }
+          hMore = typeof d.hasMore === "boolean" ? d.hasMore : items.length >= lim;
+          hInit = true; hRender();
+          if (hMore) setTimeout(hWarm, 250);
+        } else {
+          const added = [];
+          for (const it of items) { const k = hKey(it); if (!hMap.has(k)) { hMap.set(k, it); added.push(k); } }
+          if (added.length) { hOrder = [...added, ...hOrder]; hRender(); }
+        }
+      } catch (e) { if (!hOrder.length) histList.innerHTML = `<div class="spa-empty">offline (${esc(e.message)})</div>`; }
+    }
+    async function hLoadMore() {
+      if (!hInit || !hMore || hLoading) return;
+      hLoading = true;
+      try {
+        const d = await hFetch(200, hOrder.length); if (!d) return;
+        const items = Array.isArray(d.commands) ? d.commands : [];
+        if (typeof d.total === "number") hTotal = d.total;
+        const added = [];
+        for (const it of items) { const k = hKey(it); if (!hMap.has(k)) { hMap.set(k, it); hOrder.push(k); added.push(k); } }
+        hMore = typeof d.hasMore === "boolean" ? d.hasMore : (items.length >= 200 && added.length > 0);
+        if (added.length) hRender();
+      } catch {} finally { hLoading = false; }
+    }
+    async function hWarm() { while (hMore && hOrder.length < 1500) { await hLoadMore(); await new Promise(r => setTimeout(r, 120)); } }
+    async function hScanAll() {
+      if (hPrefetch || !hMore || !hInit) return; hPrefetch = true;
+      try { while (hMore && histQ.value.trim().length > 0) { await hLoadMore(); await new Promise(r => setTimeout(r, 80)); } }
+      finally { hPrefetch = false; }
+    }
+    histPane.addEventListener("scroll", () => { if (hInit && hMore && !hLoading && (histPane.scrollHeight - histPane.scrollTop - histPane.clientHeight < 900)) hLoadMore(); }, { passive: true });
+    histList.addEventListener("click", (ev) => {
+      const cp = ev.target.closest(".h-copy");
+      if (cp) { const it = hMap.get(cp.closest(".h-item")?.dataset.k); navigator.clipboard?.writeText(it ? String(it.command || "") : "").then(() => { cp.textContent = "ok"; cp.classList.add("copied"); setTimeout(() => { cp.textContent = "copy"; cp.classList.remove("copied"); }, 1200); }); return; }
+      const row = ev.target.closest(".h-row"); if (!row) return;
+      const el = row.closest(".h-item"), k = el.dataset.k, open = !el.classList.contains("open");
+      if (open) { const pre = el.querySelector(".h-cmdbox pre"); if (pre && !pre.dataset.hl) { pre.innerHTML = hlFish(hMap.get(k)?.command || ""); pre.dataset.hl = "1"; } }
+      el.classList.toggle("open", open); if (open) hOpen.add(k); else hOpen.delete(k);
+    });
+    let hTimer = null;
+    histQ.addEventListener("input", () => {
+      histClr.classList.toggle("show", histQ.value.length > 0);
+      clearTimeout(hTimer);
+      hTimer = setTimeout(() => { hRender(); if (histQ.value.trim() && hMore) hScanAll(); }, 45);
+    });
+    histClr.addEventListener("click", () => { histQ.value = ""; histClr.classList.remove("show"); hRender(); histQ.focus(); });
+    for (const c of histChips) c.addEventListener("click", () => { histChips.forEach(x => x.classList.remove("active")); c.classList.add("active"); hFilter = c.dataset.f || "all"; hRender(); });
+
+    window.cmcGo = function (tab, push = true) {
+      if (!PANES[tab]) tab = "shell";
+      currentTab = tab;
+      document.body.dataset.spa = tab;
+      for (const [k, el] of Object.entries(PANES)) el.classList.toggle("active", k === tab);
+      navLinks.forEach(a => a.classList.toggle("active", a.dataset.spa === tab));
+      document.title = "cmc /" + tab;
+      if (push && location.pathname !== "/" + tab) history.pushState(null, "", "/" + tab);
+      if (tab === "access") accLoad();
+      else if (tab === "history") { if (!hInit) hPoll(); else hRender(); }
+      else if (tab === "shell") requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+    };
+    navLinks.forEach(a => a.addEventListener("click", (ev) => {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+      ev.preventDefault();
+      window.cmcGo(a.dataset.spa, true);
+    }));
+    window.addEventListener("popstate", () => { const p = location.pathname.replace(/\/+$/, "").slice(1); if (PANES[p]) window.cmcGo(p, false); });
+    window.addEventListener("keydown", (ev) => {
+      if (currentTab !== "history") return;
+      if (ev.key === "/" && document.activeElement !== histQ && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); histQ.focus(); }
+      else if (ev.key === "Escape" && histQ.value) { histQ.value = ""; histClr.classList.remove("show"); hRender(); }
+    });
+
+    const initPath = location.pathname.replace(/\/+$/, "").slice(1);
+    if (tok()) {
+      window.cmcGo(PANES[initPath] ? initPath : "shell", false);
+      accLoad();
+      setTimeout(hPoll, 350);
+      setInterval(accLoad, 2000);
+      setInterval(() => { if (currentTab === "history") hPoll(); }, 3000);
+    }
+  })();
   </script>
 </body>
 </html>
