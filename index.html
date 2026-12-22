@@ -600,7 +600,7 @@
     .h-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 10px; color: #6e7681; margin-bottom: 5px; }
     .h-meta strong { color: #d4d8e0; font-weight: 500; }
     .h-ok { color: #73daca; } .h-fail { color: #f7768e; } .h-warn { color: #e0af68; }
-    .h-cmdbox { position: relative; background: #000; border: 1px solid #16161a; padding: 6px 46px 6px 8px; overflow-x: auto; margin-bottom: 4px; }
+    .h-cmdbox { position: relative; background: #000; border: 1px solid #16161a; padding: 6px 46px 6px 8px; max-height: 200px; overflow-y: auto; overflow-x: auto; margin-bottom: 6px; scrollbar-width: thin; scrollbar-color: #24242b #000; }
     .h-cmdbox pre { margin: 0; color: #d4d8e0; font-family: var(--mono); font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
     .h-copy { position: absolute; top: 4px; right: 4px; height: 18px; padding: 0 5px; background: #050507; border: 1px solid #16161a; color: #6e7681; font-family: var(--mono); font-size: 9.5px; cursor: pointer; }
     .h-copy:hover { color: #d4d8e0; border-color: #24242b; }
@@ -2690,6 +2690,22 @@
     window.addEventListener("keydown", (ev) => {
       if (currentTab !== "history") return;
       if (ev.key === "/" && document.activeElement !== histQ && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); histQ.focus(); }
+      else if (ev.key === "Escape" && histQ.value) { histQ.value = ""; histClr.classList.remove("show"); hRender(); }
+    });
+
+    const initPath = location.pathname.replace(/\/+$/, "").slice(1);
+    if (tok()) {
+      window.cmcGo(PANES[initPath] ? initPath : "shell", false);
+      accLoad();
+      setTimeout(hPoll, 350);
+      setInterval(accLoad, 2000);
+      setInterval(() => { if (currentTab === "history") hPoll(); }, 3000);
+    }
+  })();
+  </script>
+</body>
+</html>
+tQ.focus(); }
       else if (ev.key === "Escape" && histQ.value) { histQ.value = ""; histClr.classList.remove("show"); hRender(); }
     });
 

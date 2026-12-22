@@ -114,7 +114,9 @@
     .cmd-box {
       position: relative;
       background: #020203; border: 1px solid var(--line);
-      padding: 7px 46px 7px 9px; margin-bottom: 8px; overflow-x: auto;
+      padding: 7px 46px 7px 9px; margin-bottom: 8px;
+      max-height: 200px; overflow-y: auto; overflow-x: auto;
+      scrollbar-width: thin; scrollbar-color: #24242b #000;
     }
     .cmd-box pre {
       margin: 0; color: var(--fg); font-family: var(--mono); font-size: 10.5px; line-height: 1.5;
