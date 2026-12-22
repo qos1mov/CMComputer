@@ -3763,6 +3763,10 @@
     });
     refreshBtn?.addEventListener("click", loadRules);
     window.cmcLoadSettings = loadRules;
+    // Direct /settings load fix: cmcStartLoops() runs in an earlier <script> before window.cmcLoadSettings is defined
+    if (tok() && (document.body.dataset.spa === "settings" || location.pathname.replace(/\/+$/, "") === "/settings")) {
+      loadRules();
+    }
   })();
   </script>
 </body>
