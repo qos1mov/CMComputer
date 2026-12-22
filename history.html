@@ -149,7 +149,23 @@
     .sdot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--ok); }
     .sdot.fail { background: var(--err); }
     .sdot.warn { background: var(--warn); }
-    .sdot.run { background: var(--accent); animation: pulse 1.1s ease-in-out infinite; }
+    .sdot.run {
+      width: 9px; height: 9px;
+      border: 1.5px solid rgba(122,162,247,0.28);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      background: transparent;
+      animation: cmcSpin 0.65s linear infinite;
+    }
+    @keyframes cmcSpin { to { transform: rotate(360deg); } }
+    .resp-spin {
+      display: inline-block; width: 10px; height: 10px;
+      border: 1.5px solid rgba(122,162,247,0.28);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      vertical-align: -1px; margin-right: 6px;
+      animation: cmcSpin 0.65s linear infinite;
+    }
 
     .reason {
       flex: 1 1 auto; min-width: 0;
@@ -290,7 +306,7 @@
     function tok() { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; }
     function out() { localStorage.removeItem("cmc_token"); localStorage.removeItem("cmc_ws_token"); location.replace("/login?next=/history"); }
     function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
-    function itemKey(it) { return it && it.id ? String(it.id) : `${it.at || ""}|${String(it.reason || "").slice(0, 48)}|${String(it.command || "").length}`; }
+    function itemKey(it) { return (it && (it.id || it.pendingId)) ? String(it.id || it.pendingId) : `${it.at || ""}|${String(it.reason || "").slice(0, 48)}|${String(it.command || "").length}`; }
     function pad2(n) { return String(n).padStart(2, "0"); }
     function fmtParts(iso) {
       try {
@@ -380,18 +396,24 @@
       return terms.every(t => hs.includes(t));
     }
 
+    function combinedResp(it) {
+      const out = it && it.stdout ? String(it.stdout).replace(/\s+$/, "") : "";
+      const err = it && it.stderr ? String(it.stderr).replace(/\s+$/, "") : "";
+      if (out && err) return `${out}\n${err}`;
+      return out || err;
+    }
+
     function outHtml(it) {
       const running = it && it.status === "running" && it.exitCode == null;
-      const out = it && it.stdout ? String(it.stdout) : "";
-      const err = it && it.stderr ? String(it.stderr) : "";
-      if (running && !out && !err) {
-        return `<div class="out-box"><div class="out-label">response</div><pre style="color:#565f89">running...</pre></div>`;
+      const failed = !running && it && (it.ok === false || (typeof it.exitCode === "number" && it.exitCode !== 0));
+      if (running) {
+        return `<div class="out-box"><div class="out-label">response</div><pre style="color:var(--accent)"><span class="resp-spin"></span>running...</pre></div>`;
       }
-      if (!out && !err) return "";
-      let html = "";
-      if (out) html += `<div class="out-box"><button class="copy-btn" type="button" data-copy="stdout">copy</button><div class="out-label">response</div><pre>${esc(out)}</pre></div>`;
-      if (err) html += `<div class="out-box err"><button class="copy-btn" type="button" data-copy="stderr">copy</button><div class="out-label">stderr</div><pre>${esc(err)}</pre></div>`;
-      return html;
+      const combined = combinedResp(it);
+      if (!combined) {
+        return `<div class="out-box${failed ? " err" : ""}"><div class="out-label">response</div><pre style="color:var(--dim)">(empty)</pre></div>`;
+      }
+      return `<div class="out-box${failed ? " err" : ""}"><button class="copy-btn" type="button" data-copy="response">copy</button><div class="out-label">response</div><pre>${esc(combined)}</pre></div>`;
     }
 
     function buildRow(it, k, anim = "") {
@@ -574,7 +596,7 @@
         const it = item ? itemMap.get(item.dataset.key) : null;
         const kind = cp.dataset.copy || "cmd";
         const text = it
-          ? String(kind === "stdout" ? (it.stdout || "") : kind === "stderr" ? (it.stderr || "") : (it.command || ""))
+          ? String(kind === "response" ? combinedResp(it) : kind === "stdout" ? (it.stdout || "") : kind === "stderr" ? (it.stderr || "") : (it.command || ""))
           : (cp.parentElement.querySelector("pre")?.textContent || "");
         navigator.clipboard?.writeText(text).then(() => {
           cp.textContent = "ok"; cp.classList.add("copied");
