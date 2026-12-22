@@ -1061,7 +1061,7 @@
         <span id="login-host-badge">remote shell</span>
       </div>
 
-      <h1 class="login-title">Terminalga kirish</h1>
+      <h1 class="login-title">Sign in to Shell</h1>
       <p class="login-sub">Sign in to open your live computer shell directly.</p>
 
       <!-- MCP Connector URL integrated right on Login -->
@@ -1076,14 +1076,14 @@
       <div class="field">
         <label for="login-email">Email / Username</label>
         <div class="input-box">
-          <input id="login-email" type="text" placeholder="you@example.com" autocomplete="username" spellcheck="false" />
+          <input id="login-email" type="text" placeholder="you@example.com" autocomplete="off" data-lpignore="true" data-1p-ignore="true" spellcheck="false" />
         </div>
       </div>
 
       <div class="field">
-        <label for="login-pass">Parol / Sessiya tokeni</label>
+        <label for="login-pass">Password / Session Token</label>
         <div class="input-box">
-          <input id="login-pass" type="password" placeholder="••••••••••••" autocomplete="current-password" />
+          <input id="login-pass" type="password" placeholder="••••••••••••" autocomplete="new-password" />
           <button type="button" class="input-eye" id="btn-toggle-pass" title="Show">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
@@ -1091,10 +1091,10 @@
       </div>
 
       <div>
-        <button type="button" class="host-link" id="btn-toggle-host">⚙ WebSocket / Tunnel host sozlash</button>
+        <button type="button" class="host-link" id="btn-toggle-host">⚙ WebSocket / Tunnel host settings</button>
         <div class="host-drawer" id="host-drawer">
           <div class="field" style="margin-bottom:0">
-            <label for="custom-host">WS Tunnel Host (ixtiyoriy)</label>
+            <label for="custom-host">WS Tunnel Host (optional)</label>
             <div class="input-box">
               <input id="custom-host" type="text" placeholder="your-domain.ngrok-free.dev" style="padding-right:12px" />
             </div>
@@ -1105,7 +1105,7 @@
       <div id="login-err" class="err-box"></div>
 
       <button id="btn-login" class="primary-btn" type="button">
-        <span>Shellga kirish</span>
+        <span>Open Shell</span>
         <span>→</span>
       </button>
     </div>
@@ -1134,6 +1134,7 @@
             <span id="pending-count">0</span>
           </button>
           <button type="button" class="hud-btn" id="btn-cmd-palette" title="Command Palette (Ctrl/Cmd+K)">⌘K</button>
+          <button type="button" class="hud-btn" id="btn-fullscreen" title="Fullscreen (Ctrl+Shift+F)">⛶</button>
           <button type="button" class="hud-btn" id="btn-upload-trigger" title="Upload file (to CWD)">↑</button>
           <button type="button" class="hud-btn" id="btn-toggle-deck" title="Touch keyboard bar">⌨</button>
           <button type="button" class="hud-btn" id="btn-toggle-inspector" title="Telemetry, MCP URL & Audit">≡</button>
@@ -3236,6 +3237,46 @@
     setInterval(() => { if (!document.hidden) checkHost(); }, 5000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden && tok()) checkHost(); });
     setTimeout(checkHost, 800);
+
+    // Ensure email input is never saved/prefilled
+    try { localStorage.removeItem("cmc_email"); } catch {}
+    const emEl = document.getElementById("login-email");
+    if (emEl) { emEl.value = ""; setTimeout(() => { if (!emEl.matches(":focus")) emEl.value = ""; }, 120); }
+
+    // Fullscreen toggle + developer keyboard shortcuts
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+    document.getElementById("btn-fullscreen")?.addEventListener("click", toggleFullscreen);
+    document.addEventListener("keydown", (e) => {
+      if (!tok()) return;
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault(); toggleFullscreen(); return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === "1") { e.preventDefault(); window.cmcGo?.("shell", true); }
+        else if (e.key === "2") { e.preventDefault(); window.cmcGo?.("access", true); }
+        else if (e.key === "3") { e.preventDefault(); window.cmcGo?.("history", true); }
+        else if (e.key.toLowerCase() === "t") { e.preventDefault(); document.getElementById("btn-new-session")?.click(); }
+        else if (e.key.toLowerCase() === "w") {
+          e.preventDefault();
+          const cur = document.querySelector(".sess-tab.active .sess-close");
+          if (cur) cur.click();
+        } else if (e.key === "[" || e.key === "]") {
+          e.preventDefault();
+          const tabs = Array.from(document.querySelectorAll(".sess-tab[data-sess]"));
+          const idx = tabs.findIndex((t) => t.classList.contains("active"));
+          if (tabs.length > 1 && idx !== -1) {
+            const next = e.key === "]" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+            tabs[next].click();
+          }
+        }
+      }
+    });
   })();
   </script>
 </body>
