@@ -67,6 +67,14 @@
     {
       "source": "/api/pending/:id/deny",
       "destination": "/api/pending?action=deny&id=:id"
+    },
+    {
+      "source": "/history",
+      "destination": "/history.html"
+    },
+    {
+      "source": "/api/commands",
+      "destination": "/api/commands"
     }
   ],
   "headers": [

@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CMC History — Buyruqlar tarixi</title>
+  <style>
+    :root {
+      --bg: #0a0b0e;
+      --surface: #0f1116;
+      --row-hover: rgba(255,255,255,0.03);
+      --row-open: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.14);
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --dim: #5c6470;
+      --green: #30ff91;
+      --red: #f85149;
+      --amber: #f0b429;
+      --blue: #58a6ff;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 13px; -webkit-font-smoothing: antialiased; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10,11,14,0.92);
+      backdrop-filter: blur(10px);
+    }
+    .h-left, .h-right { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12px; white-space: nowrap; }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(48,255,145,0.65);
+      transition: background 0.2s, box-shadow 0.2s;
+      flex-shrink: 0;
+    }
+    .live-dot.off { background: var(--red); box-shadow: none; }
+    .live-dot.pulse { animation: pulse 2s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .live-label { color: var(--muted); font-size: 11px; font-weight: 400; }
+    header a {
+      color: var(--muted); text-decoration: none; font-size: 11.5px;
+      white-space: nowrap; transition: color 0.15s;
+    }
+    header a:hover, header a.active { color: var(--text); }
+
+    main { max-width: 920px; margin: 0 auto; padding: 18px 14px 48px; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .search-wrap {
+      flex: 1 1 220px;
+      position: relative;
+    }
+    .search-wrap input {
+      width: 100%;
+      height: 34px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 0 10px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-wrap input:focus { border-color: var(--border-strong); }
+    .filters { display: flex; align-items: center; gap: 4px; }
+    .chip {
+      height: 34px;
+      padding: 0 10px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .chip.active { color: var(--text); background: rgba(255,255,255,0.06); border-color: var(--border-strong); }
+    .count { margin-left: auto; color: var(--dim); font-size: 11px; white-space: nowrap; }
+
+    .auth-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .auth-box.show { display: block; }
+    .auth-box h2 { margin: 0 0 6px; font-size: 13px; }
+    .auth-box p { margin: 0 0 12px; color: var(--muted); font-size: 11.5px; }
+    .auth-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .auth-row input {
+      flex: 1 1 220px;
+      height: 34px;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 0 10px;
+      outline: none;
+    }
+    .auth-row button {
+      height: 34px;
+      padding: 0 14px;
+      background: transparent;
+      border: 1px solid var(--green);
+      border-radius: 6px;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .list {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .item {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s ease;
+    }
+    .item:last-child { border-bottom: none; }
+    .item.is-new { animation: flashNew 1.2s ease-out; }
+    @keyframes flashNew {
+      0% { background: rgba(48,255,145,0.12); }
+      100% { background: transparent; }
+    }
+
+    .row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      background: transparent;
+      border: 0;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .row:hover { background: var(--row-hover); }
+    .item.open .row { background: var(--row-open); }
+
+    .chev {
+      color: var(--dim);
+      font-size: 10px;
+      width: 12px;
+      flex-shrink: 0;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s;
+      display: inline-block;
+    }
+    .item.open .chev { transform: rotate(90deg); color: var(--text); }
+
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+      background: var(--green);
+    }
+    .status-dot.fail { background: var(--red); }
+    .status-dot.warn { background: var(--amber); }
+
+    .reason {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .item.open .reason { white-space: normal; word-break: break-word; }
+
+    .row-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      color: var(--dim);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dur { color: var(--muted); }
+    .time { color: var(--dim); }
+
+    /* Smooth accordion */
+    .panel-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .item.open .panel-wrap {
+      grid-template-rows: 1fr;
+    }
+    .panel-inner {
+      overflow: hidden;
+    }
+    .panel {
+      padding: 0 14px 14px 36px;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .item.open .panel {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .meta-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      padding-top: 4px;
+    }
+    .meta-grid span strong { color: var(--text); font-weight: 500; }
+    .meta-grid .tag-risk-danger,
+    .meta-grid .tag-risk-hard_write { color: var(--amber); }
+    .meta-grid .tag-fail { color: var(--red); }
+    .meta-grid .tag-ok { color: var(--green); }
+
+    .cmd-box {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      overflow-x: auto;
+    }
+    .cmd-box pre {
+      margin: 0;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      height: 24px;
+      padding: 0 8px;
+      background: rgba(15,17,22,0.9);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .copy-btn.copied { color: var(--green); border-color: var(--green); }
+
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 44px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    @media (max-width: 640px) {
+      header { padding: 0 10px; }
+      .live-label { display: none; }
+      .h-right { gap: 9px; }
+      main { padding: 12px 10px 40px; }
+      .row { padding: 10px 10px; gap: 8px; font-size: 12px; }
+      .panel { padding: 0 10px 12px 10px; }
+      .dur { display: none; }
+      .count { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="h-left">
+      <div class="brand">
+        <span id="liveDot" class="live-dot pulse"></span>
+        <span>CMC /history</span>
+        <span id="liveLabel" class="live-label">LIVE</span>
+      </div>
+    </div>
+    <div class="h-right">
+      <a href="/access">/access</a>
+      <a href="/">← Terminal</a>
+    </div>
+  </header>
+
+  <main>
+    <div id="authBox" class="auth-box">
+      <h2>Avtorizatsiya kerak</h2>
+      <p>Buyruqlar tarixi shaxsiy ma'lumot. Tokeningizni kiriting — u faqat shu brauzerda saqlanadi.</p>
+      <div class="auth-row">
+        <input id="tokenInput" type="password" placeholder="Bearer token (masalan: cmc_at_...)" autocomplete="off" />
+        <button id="saveTokenBtn" type="button">Saqlash</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <input id="searchInput" type="search" placeholder="Reason, buyruq yoki papka bo'yicha qidirish..." />
+      </div>
+      <div class="filters">
+        <button class="chip active" data-filter="all" type="button">Barchasi</button>
+        <button class="chip" data-filter="fail" type="button">Xato</button>
+        <button class="chip" data-filter="write" type="button">Write</button>
+      </div>
+      <span id="countLabel" class="count"></span>
+    </div>
+
+    <div id="list" class="empty">Yuklanmoqda...</div>
+  </main>
+
+  <script>
+    const listEl = document.getElementById("list");
+    const liveDot = document.getElementById("liveDot");
+    const liveLabel = document.getElementById("liveLabel");
+    const authBox = document.getElementById("authBox");
+    const tokenInput = document.getElementById("tokenInput");
+    const saveTokenBtn = document.getElementById("saveTokenBtn");
+    const searchInput = document.getElementById("searchInput");
+    const countLabel = document.getElementById("countLabel");
+    const filterBtns = Array.from(document.querySelectorAll(".chip"));
+
+    const openKeys = new Set();
+    const seenKeys = new Set();
+    let firstLoad = true;
+    let currentFilter = "all";
+    let allItems = [];
+    let lastSignature = "";
+
+    function getToken() {
+      return localStorage.getItem("cmc_token") || localStorage.getItem("token") || "";
+    }
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function itemKey(it) {
+      return `${it.at || ""}|${String(it.reason || "").slice(0, 48)}|${String(it.command || "").length}`;
+    }
+
+    function formatTime(iso) {
+      if (!iso) return "";
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "";
+        return d.toLocaleTimeString("en-GB", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      } catch { return ""; }
+    }
+
+    function formatFullTime(iso) {
+      if (!iso) return "-";
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        return d.toLocaleString("en-GB", { hour12: false });
+      } catch { return iso; }
+    }
+
+    function formatDur(ms) {
+      const n = Number(ms);
+      if (!Number.isFinite(n)) return "";
+      if (n < 1000) return `${Math.round(n)}ms`;
+      return `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}s`;
+    }
+
+    function matchesFilter(it) {
+      if (currentFilter === "fail" && it.ok !== false && it.exitCode === 0) return false;
+      if (currentFilter === "write") {
+        const rl = String(it.riskLevel || "").toLowerCase();
+        if (rl !== "hard_write" && rl !== "dangerous" && rl !== "write") return false;
+      }
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        String(it.reason || "").toLowerCase().includes(q) ||
+        String(it.command || "").toLowerCase().includes(q) ||
+        String(it.cwd || "").toLowerCase().includes(q)
+      );
+    }
+
+    function setLive(ok, text) {
+      liveDot.classList.toggle("off", !ok);
+      liveDot.classList.toggle("pulse", ok);
+      liveLabel.textContent = text;
+    }
+
+    function render(force = false) {
+      const filtered = allItems.filter(matchesFilter);
+      countLabel.textContent = `${filtered.length} ta`;
+
+      const sig = filtered.map(it => `${itemKey(it)}:${it.ok}:${it.exitCode}`).join(";");
+      if (!force && sig === lastSignature) return;
+      lastSignature = sig;
+
+      if (!filtered.length) {
+        listEl.className = "empty";
+        listEl.textContent = allItems.length
+          ? "Qidiruv bo'yicha buyruq topilmadi."
+          : "Hozircha buyruqlar tarixi bo'sh.";
+        return;
+      }
+
+      const newlyAdded = new Set();
+      if (!firstLoad) {
+        for (const it of allItems) {
+          const k = itemKey(it);
+          if (!seenKeys.has(k)) newlyAdded.add(k);
+        }
+      }
+      for (const it of allItems) seenKeys.add(itemKey(it));
+      firstLoad = false;
+
+      listEl.className = "list";
+      listEl.innerHTML = filtered.map((it) => {
+        const k = itemKey(it);
+        const isOpen = openKeys.has(k);
+        const isNew = newlyAdded.has(k);
+        const failed = it.ok === false || (typeof it.exitCode === "number" && it.exitCode !== 0);
+        const risk = String(it.riskLevel || "unknown");
+        const isWarn = !failed && (risk === "hard_write" || risk === "dangerous");
+        const reasonText = it.reason ? String(it.reason) : "(sabab ko'rsatilmagan)";
+        const dur = formatDur(it.durationMs);
+        const t = formatTime(it.at);
+        const dotClass = failed ? "fail" : (isWarn ? "warn" : "");
+
+        return `
+          <div class="item${isOpen ? " open" : ""}${isNew ? " is-new" : ""}" data-key="${esc(k)}">
+            <button class="row" type="button" aria-expanded="${isOpen ? "true" : "false"}">
+              <span class="chev">▸</span>
+              <span class="status-dot ${dotClass}"></span>
+              <span class="reason">${esc(reasonText)}</span>
+              <span class="row-meta">
+                ${dur ? `<span class="dur">${esc(dur)}</span>` : ""}
+                <span class="time">${esc(t)}</span>
+              </span>
+            </button>
+            <div class="panel-wrap">
+              <div class="panel-inner">
+                <div class="panel">
+                  <div class="meta-grid">
+                    <span>Vaqt: <strong>${esc(formatFullTime(it.at))}</strong></span>
+                    <span>Holat: <strong class="${failed ? "tag-fail" : "tag-ok"}">${failed ? "xato" : "ok"} (exit ${esc(it.exitCode ?? "-")})</strong></span>
+                    ${dur ? `<span>Davomiylik: <strong>${esc(dur)}</strong></span>` : ""}
+                    <span>Daraja: <strong class="tag-risk-${esc(risk)}">${esc(risk)}</strong></span>
+                    <span>cwd: <strong>${esc(it.cwd || "-")}</strong></span>
+                  </div>
+                  <div class="cmd-box">
+                    <button class="copy-btn" type="button">Copy</button>
+                    <pre>${esc(it.command || "")}</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    listEl.addEventListener("click", (ev) => {
+      const copyBtn = ev.target.closest(".copy-btn");
+      if (copyBtn) {
+        const pre = copyBtn.parentElement.querySelector("pre");
+        if (pre) {
+          navigator.clipboard?.writeText(pre.textContent || "").then(() => {
+            copyBtn.textContent = "Copied";
+            copyBtn.classList.add("copied");
+            setTimeout(() => {
+              copyBtn.textContent = "Copy";
+              copyBtn.classList.remove("copied");
+            }, 1400);
+          });
+        }
+        return;
+      }
+
+      const row = ev.target.closest(".row");
+      if (!row) return;
+      const item = row.closest(".item");
+      if (!item) return;
+      const k = item.dataset.key;
+      const nowOpen = !item.classList.contains("open");
+      item.classList.toggle("open", nowOpen);
+      row.setAttribute("aria-expanded", nowOpen ? "true" : "false");
+      if (nowOpen) openKeys.add(k);
+      else openKeys.delete(k);
+    });
+
+    searchInput.addEventListener("input", () => render(true));
+    for (const btn of filterBtns) {
+      btn.addEventListener("click", () => {
+        filterBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter || "all";
+        render(true);
+      });
+    }
+
+    saveTokenBtn.addEventListener("click", () => {
+      const val = tokenInput.value.trim();
+      if (!val) return;
+      localStorage.setItem("cmc_token", val);
+      tokenInput.value = "";
+      authBox.classList.remove("show");
+      load();
+    });
+    tokenInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") saveTokenBtn.click();
+    });
+
+    async function load() {
+      const token = getToken();
+      const headers = token ? { Authorization: "Bearer " + token } : {};
+      try {
+        const r = await fetch("/api/commands?limit=100", { headers, cache: "no-store" });
+        if (r.status === 401) {
+          setLive(false, "AUTH");
+          authBox.classList.add("show");
+          if (!allItems.length) {
+            listEl.className = "empty";
+            listEl.textContent = "Tarixni ko'rish uchun yuqoriga tokeningizni kiriting.";
+          }
+          return;
+        }
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        authBox.classList.remove("show");
+        const data = await r.json();
+        allItems = Array.isArray(data.commands) ? data.commands : [];
+        setLive(true, "LIVE");
+        render(false);
+      } catch (e) {
+        setLive(false, "OFF");
+        if (!allItems.length) {
+          listEl.className = "empty";
+          listEl.textContent = "API ulanmagan (" + e.message + ").";
+        }
+      }
+    }
+
+    load();
+    setInterval(load, 2000);
+  </script>
+</body>
+</html>
