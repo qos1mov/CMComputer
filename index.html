@@ -699,6 +699,12 @@
     .h-ok { color: #73daca; } .h-fail { color: #f7768e; } .h-warn { color: #e0af68; }
     .h-cmdbox { position: relative; background: #000; border: 1px solid #16161a; padding: 6px 8px; max-height: min(240px, 38vh); overflow-y: auto; overflow-x: auto; overscroll-behavior: contain; margin-bottom: 6px; scrollbar-width: thin; scrollbar-color: #24242b #000; }
     .h-cmdbox pre { margin: 0; padding-right: 42px; color: #d4d8e0; font-family: var(--mono); font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .h-outbox { position: relative; background: #000; border: 1px solid #16161a; padding: 5px 8px 6px; max-height: min(260px, 42vh); overflow-y: auto; overflow-x: auto; overscroll-behavior: contain; margin-top: 5px; scrollbar-width: thin; scrollbar-color: #24242b #000; }
+    .h-outbox.err { border-color: rgba(247,118,142,0.28); }
+    .h-outbox pre { margin: 0; color: #a9b1d6; font-family: var(--mono); font-size: 10.5px; line-height: 1.48; white-space: pre-wrap; word-break: break-word; }
+    .h-outbox.err pre { color: #f7768e; }
+    .h-outlabel { font-size: 9.5px; letter-spacing: 0.04em; text-transform: uppercase; color: #565f89; margin-bottom: 3px; user-select: none; }
+    .h-outbox.err .h-outlabel { color: #f7768e; opacity: 0.85; }
     .h-copy { position: sticky; top: 0; float: right; z-index: 2; margin-left: 6px; height: 18px; padding: 0 5px; background: #050507; border: 1px solid #16161a; color: #6e7681; font-family: var(--mono); font-size: 9.5px; cursor: pointer; }
     .h-copy:hover { color: #d4d8e0; border-color: #24242b; }
     .h-copy.copied { color: #73daca; border-color: #73daca; }
@@ -3126,6 +3132,15 @@
         return (nt.length >= 2 && idx.compact.includes(nt)) || (nt.length >= 4 && fuzzySub(nt, idx.compact));
       });
     }
+    function hOutHtml(it) {
+      const out = it && it.stdout ? String(it.stdout) : "";
+      const err = it && it.stderr ? String(it.stderr) : "";
+      if (!out && !err) return "";
+      let html = "";
+      if (out) html += `<div class="h-outbox"><button class="h-copy" type="button" data-copy="stdout">copy</button><div class="h-outlabel">stdout</div><pre>${esc(out)}</pre></div>`;
+      if (err) html += `<div class="h-outbox err"><button class="h-copy" type="button" data-copy="stderr">copy</button><div class="h-outlabel">stderr</div><pre>${esc(err)}</pre></div>`;
+      return html;
+    }
     function hRow(it, k) {
       const open = hOpen.has(k), failed = it.ok === false || (typeof it.exitCode === "number" && it.exitCode !== 0);
       const risk = String(it.riskLevel || "unknown"), warn = !failed && (risk === "hard_write" || risk === "dangerous");
@@ -3140,7 +3155,8 @@
         </button>
         <div class="h-pwrap"><div class="h-pinner"><div class="h-panel">
           <div class="h-meta"><span>exit <strong class="${failed?"h-fail":"h-ok"}">${esc(it.exitCode??"-")}</strong></span>${dur?`<span>time <strong>${esc(dur)}</strong></span>`:""}<span>risk <strong class="${warn?"h-warn":""}">${esc(risk)}</strong></span><span>cwd <strong>${esc(it.cwd||"-")}</strong></span></div>
-          <div class="h-cmdbox"><button class="h-copy" type="button">copy</button><pre>${open?hlFish(it.command):""}</pre></div>
+          <div class="h-cmdbox"><button class="h-copy" type="button" data-copy="cmd">copy</button><pre>${open?hlFish(it.command):""}</pre></div>
+          <div class="h-outwrap">${open?hOutHtml(it):""}</div>
         </div></div></div></div>`;
     }
     function hRender() {
@@ -3196,10 +3212,22 @@
     histPane.addEventListener("scroll", () => { if (hInit && hMore && !hLoading && (histPane.scrollHeight - histPane.scrollTop - histPane.clientHeight < 900)) hLoadMore(); }, { passive: true });
     histList.addEventListener("click", (ev) => {
       const cp = ev.target.closest(".h-copy");
-      if (cp) { const it = hMap.get(cp.closest(".h-item")?.dataset.k); navigator.clipboard?.writeText(it ? String(it.command || "") : "").then(() => { cp.textContent = "ok"; cp.classList.add("copied"); setTimeout(() => { cp.textContent = "copy"; cp.classList.remove("copied"); }, 1200); }); return; }
+      if (cp) {
+        const it = hMap.get(cp.closest(".h-item")?.dataset.k);
+        const kind = cp.dataset.copy || "cmd";
+        const val = it ? String(kind === "stdout" ? (it.stdout || "") : kind === "stderr" ? (it.stderr || "") : (it.command || "")) : "";
+        navigator.clipboard?.writeText(val).then(() => { cp.textContent = "ok"; cp.classList.add("copied"); setTimeout(() => { cp.textContent = "copy"; cp.classList.remove("copied"); }, 1200); });
+        return;
+      }
       const row = ev.target.closest(".h-row"); if (!row) return;
       const el = row.closest(".h-item"), k = el.dataset.k, open = !el.classList.contains("open");
-      if (open) { const pre = el.querySelector(".h-cmdbox pre"); if (pre && !pre.dataset.hl) { pre.innerHTML = hlFish(hMap.get(k)?.command || ""); pre.dataset.hl = "1"; } }
+      if (open) {
+        const it = hMap.get(k);
+        const pre = el.querySelector(".h-cmdbox pre");
+        if (pre && !pre.dataset.hl) { pre.innerHTML = hlFish(it?.command || ""); pre.dataset.hl = "1"; }
+        const ow = el.querySelector(".h-outwrap");
+        if (ow && !ow.dataset.filled) { ow.innerHTML = hOutHtml(it); ow.dataset.filled = "1"; }
+      }
       el.classList.toggle("open", open); if (open) hOpen.add(k); else hOpen.delete(k);
     });
     let hTimer = null;

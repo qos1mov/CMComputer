@@ -358,7 +358,9 @@
         iso,
         riskStr,
         exitStr,
-        statusStr
+        statusStr,
+        String(it.stdout || "").slice(0, 500),
+        String(it.stderr || "").slice(0, 500)
       ].join("\n").toLowerCase();
       it._hs = hs;
       return hs;
@@ -407,7 +409,8 @@
               <span>risk <strong class="${warn ? "tag-warn" : ""}">${esc(risk)}</strong></span>
               <span>cwd <strong>${esc(it.cwd || "-")}</strong></span>
             </div>
-            <div class="cmd-box"><button class="copy-btn" type="button">copy</button><pre>${isOpen ? highlightFish(it.command) : ""}</pre></div>
+            <div class="cmd-box"><button class="copy-btn" type="button" data-copy="cmd">copy</button><pre>${isOpen ? highlightFish(it.command) : ""}</pre></div>
+            <div class="out-wrap">${isOpen ? outHtml(it) : ""}</div>
           </div></div></div>
         </div>`;
     }
@@ -540,7 +543,10 @@
       if (cp) {
         const item = cp.closest(".item");
         const it = item ? itemMap.get(item.dataset.key) : null;
-        const text = it ? String(it.command || "") : (cp.parentElement.querySelector("pre")?.textContent || "");
+        const kind = cp.dataset.copy || "cmd";
+        const text = it
+          ? String(kind === "stdout" ? (it.stdout || "") : kind === "stderr" ? (it.stderr || "") : (it.command || ""))
+          : (cp.parentElement.querySelector("pre")?.textContent || "");
         navigator.clipboard?.writeText(text).then(() => {
           cp.textContent = "ok"; cp.classList.add("copied");
           setTimeout(() => { cp.textContent = "copy"; cp.classList.remove("copied"); }, 1200);
@@ -552,11 +558,16 @@
       const k = item.dataset.key;
       const open = !item.classList.contains("open");
       if (open) {
+        const it = itemMap.get(k);
         const pre = item.querySelector(".cmd-box pre");
         if (pre && !pre.dataset.hl) {
-          const it = itemMap.get(k);
           pre.innerHTML = highlightFish(it ? it.command : "");
           pre.dataset.hl = "1";
+        }
+        const ow = item.querySelector(".out-wrap");
+        if (ow && !ow.dataset.filled) {
+          ow.innerHTML = outHtml(it);
+          ow.dataset.filled = "1";
         }
       }
       item.classList.toggle("open", open);
@@ -605,6 +616,27 @@
         if (searchInput.value) {
           searchInput.value = "";
           onSearchChange();
+        } else {
+          searchInput.blur();
+        }
+      }
+    });
+    for (const b of filterBtns) {
+      b.addEventListener("click", () => {
+        filterBtns.forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        currentFilter = b.dataset.filter || "all";
+        fullRender();
+      });
+    }
+    document.getElementById("logout").addEventListener("click", out);
+
+    pollLatest();
+    setInterval(pollLatest, 2000);
+  </script>
+</body>
+</html>
+      onSearchChange();
         } else {
           searchInput.blur();
         }
