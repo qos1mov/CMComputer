@@ -80,8 +80,16 @@ export default async function handler(req, res) {
   if (!relay) return res.status(503).json({ pending: [], error: "Relay not configured" });
 
   const url = new URL(req.url || "/api/pending", "https://cmcomputer.vercel.app");
-  const action = url.searchParams.get("action") || "";
-  const id = String(url.searchParams.get("id") || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  const q = req.query || {};
+  let action = String(q.action || url.searchParams.get("action") || "").trim();
+  let id = String(q.id || url.searchParams.get("id") || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!action || !id) {
+    const m = /^\/api\/pending\/([a-zA-Z0-9_-]+)\/(approve|deny)\/?$/i.exec(url.pathname || "");
+    if (m) {
+      id = id || m[1];
+      action = action || m[2].toLowerCase();
+    }
+  }
 
   let upstreamUrl = `${relay.clean}/api/pending`;
   let method = "GET";

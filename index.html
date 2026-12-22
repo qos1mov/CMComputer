@@ -3007,7 +3007,7 @@
         applyState(d);
         closeModal();
       } catch (e) {
-        errEl.textContent = e.message || "Xato";
+        errEl.textContent = e.message || "Error";
         errEl.style.display = "block";
       } finally {
         enableBtn.disabled = false;
@@ -3021,13 +3021,190 @@
     pollDm();
   })();
   </script>
-</body>
-</html>
-=== "Enter") doEnable(); });
-    window.cmcOnDangerModeEvent = applyState;
-    setInterval(renderBtn, 500);
-    setInterval(pollDm, 2000);
-    pollDm();
+  <style>
+    #pc-offline-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+      padding: 24px;
+      pointer-events: all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    #pc-offline-overlay.open { display: flex; }
+    .pco-card {
+      width: min(440px, 100%);
+      background: #000000;
+      border: 1px solid rgba(247, 118, 142, 0.55);
+      padding: 28px 26px;
+      text-align: center;
+    }
+    .pco-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      background: #f7768e;
+      margin-bottom: 14px;
+      animation: pco-pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pco-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    .pco-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #f7768e;
+      margin: 0 0 10px 0;
+    }
+    .pco-sub {
+      font-size: 12px;
+      line-height: 1.55;
+      color: #8b949e;
+      margin: 0 0 18px 0;
+    }
+    .pco-count {
+      font-size: 11px;
+      color: #d4d8e0;
+      margin-bottom: 18px;
+      letter-spacing: 0.04em;
+    }
+    .pco-acts {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+    .pco-btn {
+      background: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #d4d8e0;
+      padding: 7px 14px;
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .pco-btn:hover { border-color: rgba(255, 255, 255, 0.5); color: #ffffff; }
+    .pco-btn.primary { border-color: rgba(247, 118, 142, 0.65); color: #f7768e; }
+    .pco-btn.primary:hover { background: rgba(247, 118, 142, 0.12); }
+    body.pc-offline { overflow: hidden !important; }
+    body.pc-offline .spa-shell-root,
+    body.pc-offline #view-shell,
+    body.pc-offline #spa-access-pane,
+    body.pc-offline #spa-history-pane,
+    body.pc-offline #spa-header {
+      pointer-events: none !important;
+      user-select: none !important;
+    }
+  </style>
+  <div id="pc-offline-overlay" role="alertdialog" aria-modal="true" aria-labelledby="pco-title-id">
+    <div class="pco-card">
+      <div class="pco-dot"></div>
+      <h1 class="pco-title" id="pco-title-id">COMPUTER OFF</h1>
+      <p class="pco-sub">Host is unreachable. All tabs and navigation are locked until your computer comes back online.</p>
+      <div class="pco-count" id="pco-count">Checking every 5s…</div>
+      <div class="pco-acts">
+        <button type="button" class="pco-btn primary" id="pco-retry">retry now</button>
+        <button type="button" class="pco-btn" id="pco-logout">sign out</button>
+      </div>
+    </div>
+  </div>
+  <script>
+  (() => {
+    const overlay = document.getElementById("pc-offline-overlay");
+    const countEl = document.getElementById("pco-count");
+    const retryBtn = document.getElementById("pco-retry");
+    const logoutBtn = document.getElementById("pco-logout");
+    const tok = () => { try { return localStorage.getItem("cmc_token") || ""; } catch { return ""; } };
+    let offline = false;
+    let checking = false;
+    let failStreak = 0;
+    let nextCheckAt = 0;
+
+    function setOffline(on) {
+      if (offline === on) return;
+      offline = on;
+      overlay.classList.toggle("open", on);
+      document.body.classList.toggle("pc-offline", on);
+      if (!on && typeof window.cmcStartLoops === "function") {
+        try { window.cmcStartLoops(); } catch {}
+      }
+    }
+
+    function updateCountdown() {
+      if (!offline) return;
+      const left = Math.max(0, Math.ceil((nextCheckAt - Date.now()) / 1000));
+      countEl.textContent = checking ? "Checking connection…" : `Retrying in ${left}s…`;
+    }
+
+    async function checkHost() {
+      const t = tok();
+      if (!t) {
+        failStreak = 0;
+        setOffline(false);
+        return;
+      }
+      if (checking) return;
+      checking = true;
+      updateCountdown();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4500);
+      try {
+        const r = await fetch("/api/pending", {
+          headers: { Authorization: "Bearer " + t },
+          cache: "no-store",
+          signal: ctrl.signal,
+        });
+        if (r.status === 401) {
+          // Token invalid/expired; let normal login handle it instead of COMPUTER OFF
+          failStreak = 0;
+          setOffline(false);
+        } else if (r.status === 502 || r.status === 503 || r.status === 504 || r.status >= 520) {
+          failStreak += 1;
+          setOffline(true);
+        } else {
+          // Any real response from host (200 OK) means computer is online
+          failStreak = 0;
+          setOffline(false);
+        }
+      } catch {
+        failStreak += 1;
+        if (failStreak >= 1) setOffline(true);
+      } finally {
+        clearTimeout(timer);
+        checking = false;
+        nextCheckAt = Date.now() + 5000;
+        updateCountdown();
+      }
+    }
+
+    // Intercept tab/URL switches while offline so overlay always locks post-login state
+    window.addEventListener("popstate", () => { if (offline && tok()) setOffline(true); });
+    document.addEventListener("keydown", (e) => {
+      if (offline && tok() && (e.key === "Escape" || e.key === "Tab")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    retryBtn.addEventListener("click", () => { checkHost(); });
+    logoutBtn.addEventListener("click", () => {
+      setOffline(false);
+      const b = document.getElementById("btn-logout");
+      if (b) b.click();
+      else {
+        try { localStorage.removeItem("cmc_token"); } catch {}
+        location.replace("/login");
+      }
+    });
+
+    window.cmcCheckHostOnline = checkHost;
+    setInterval(updateCountdown, 500);
+    setInterval(checkHost, 5000);
+    setTimeout(checkHost, 800);
   })();
   </script>
 </body>

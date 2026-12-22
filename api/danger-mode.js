@@ -77,15 +77,53 @@ export default async function handler(req, res) {
   const relay = getRelayBase();
   if (!relay) return res.status(503).json({ active: false, error: "Relay not configured" });
 
-  // enable authenticates with login password directly on the backend (rate-limited there)
+  // enable verifies login password using the exact same env vars & SHA-256 logic as api/login.js
   if (action === "enable" && req.method === "POST") {
+    const pass = String(req.body?.password || "");
+    if (!pass) return res.status(400).json({ ok: false, error: "Password is required" });
+    const envPasswords = [
+      process.env.PASSWORD_HASH,
+      process.env.PASSWORD,
+      process.env.LOGIN_PASSWORD,
+      process.env.ADMIN_PASSWORD,
+      process.env.CMC_PASSWORD,
+      process.env.CMC_TOKEN,
+      process.env.ACCESS_TOKEN,
+      process.env.MCP_TOKEN,
+    ].filter(Boolean);
+    const sha256hex = (t) => crypto.createHash("sha256").update(String(t), "utf8").digest("hex");
+    const cleanVal = (v) => {
+      let s = String(v || "").trim();
+      if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) s = s.slice(1, -1).trim();
+      return s;
+    };
+    const safeHex = (a, b) => {
+      try {
+        const ba = Buffer.from(a, "hex");
+        const bb = Buffer.from(b, "hex");
+        return ba.length === 32 && bb.length === 32 && crypto.timingSafeEqual(ba, bb);
+      } catch { return false; }
+    };
+    const passOk = envPasswords.length > 0 && envPasswords.some((raw) => {
+      const env = cleanVal(raw);
+      if (!env) return false;
+      if (safeEqual(pass, env)) return true;
+      if (env.length === 64 && safeHex(sha256hex(pass), env.toLowerCase())) return true;
+      return false;
+    });
+    if (envPasswords.length > 0 && !passOk) {
+      await new Promise((r) => setTimeout(r, 200));
+      return res.status(401).json({ ok: false, error: "Invalid login password" });
+    }
     try {
+      const headers = {
+        "Content-Type": "application/json",
+        "ngrok-skip-browser-warning": "1",
+      };
+      if (passOk) headers.Authorization = `Bearer ${relay.token}`;
       const r = await fetch(`${relay.clean}/api/danger-mode/enable`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "1",
-        },
+        headers,
         body: JSON.stringify(req.body || {}),
       });
       const data = await r.json().catch(() => ({}));

@@ -88,7 +88,7 @@ function checkLoginRateLimit(req, res) {
   rec.count += 1;
   loginAttempts.set(ip, rec);
   if (rec.count > 12) {
-    res.status(429).json({ ok: false, error: "Juda ko'p urinish. 1 daqiqadan keyin qayta urining." });
+    res.status(429).json({ ok: false, error: "Too many attempts. Try again in 1 minute." });
     return false;
   }
   return true;
@@ -110,14 +110,14 @@ export default async (req, res) => {
   }
 
   if (req.method !== "POST") {
-    res.status(405).json({ error: "Faqat POST" });
+    res.status(405).json({ error: "POST only" });
     return;
   }
 
   if (!checkLoginRateLimit(req, res)) return;
   const { email, password } = req.body || {};
   if (!email || typeof email !== "string" || !password || typeof password !== "string") {
-    res.status(400).json({ error: "Email va parol kiritilishi shart" });
+    res.status(400).json({ error: "Email and password are required" });
     return;
   }
 
@@ -149,7 +149,7 @@ export default async (req, res) => {
       await new Promise((r) => setTimeout(r, 200));
       res.status(401).json({
         ok: false,
-        error: !emailOk ? "Email yoki username noto'g'ri" : "Parol yoki sessiya tokeni xato",
+        error: !emailOk ? "Invalid email or username" : "Invalid password or session token",
       });
       return;
     }
