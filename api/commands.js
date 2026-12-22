@@ -84,8 +84,8 @@ export default async function handler(req, res) {
   if (!relay) return res.status(503).json({ commands: [], error: "Relay not configured" });
 
   const url = new URL(req.url || "/api/commands", "https://cmcomputer.vercel.app");
-  const rawLimit = Number(url.searchParams.get("limit") || 30);
-  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 100) : 30;
+  const rawLimit = Number(url.searchParams.get("limit") || 200);
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 250) : 200;
   const rawOffset = Number(url.searchParams.get("offset") || 0);
   const offset = Number.isFinite(rawOffset) ? Math.max(Math.floor(rawOffset), 0) : 0;
 

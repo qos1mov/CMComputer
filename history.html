@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
   <title>cmc /history</title>
+  <style>html,body{background:#000!important;color-scheme:dark;}</style>
   <script>
     (function () {
       var t = ""; try { t = localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch (e) {}
@@ -20,16 +22,25 @@
       --line: #16161a;
       --line-hi: #24242b;
       --fg: #d4d8e0;
-      --code: #c0caf5;
       --muted: #6e7681;
       --dim: #484f58;
       --accent: #7aa2f7;
       --ok: #73daca;
       --warn: #e0af68;
       --err: #f7768e;
+      /* fish shell palette */
+      --sh-cmd: #7aa2f7;
+      --sh-danger: #f7768e;
+      --sh-flag: #7dcfff;
+      --sh-str: #9ece6a;
+      --sh-op: #bb9af7;
+      --sh-path: #e0af68;
+      --sh-var: #2ac3de;
+      --sh-cmt: #565f89;
       --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
+    html { scrollbar-gutter: stable; background: #000; }
     html, body {
       margin: 0; padding: 0; width: 100%;
       background: var(--bg); color: var(--fg);
@@ -45,15 +56,16 @@
       border-bottom: 1px solid var(--line);
     }
     .hl, .hr { display: flex; align-items: center; gap: 6px; min-width: 0; }
-    .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); flex-shrink: 0; transition: background 0.2s; }
     .dot.off { background: var(--err); }
-    .dot.pulse { animation: pulse 2s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+    .dot.pulse { animation: pulse 2.2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.42;} }
     nav { display: flex; align-items: center; gap: 0; }
     nav a {
       color: var(--muted); text-decoration: none; font-size: 11px;
       padding: 0 7px; height: 28px; display: inline-flex; align-items: center;
       border-bottom: 1px solid transparent; white-space: nowrap;
+      transition: color 0.14s ease, border-color 0.14s ease;
     }
     nav a:hover { color: var(--fg); }
     nav a.active { color: var(--fg); border-bottom-color: var(--accent); }
@@ -61,6 +73,7 @@
     .quit {
       height: 28px; padding: 0 6px; background: transparent; border: 0;
       color: var(--muted); font-family: var(--mono); font-size: 11px; cursor: pointer;
+      transition: color 0.14s ease;
     }
     .quit:hover { color: var(--err); }
 
@@ -87,17 +100,17 @@
       padding: 0 8px; background: transparent; border: 0;
       border-right: 1px solid var(--line);
       color: var(--muted); font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+      transition: color 0.14s ease, background 0.14s ease;
     }
     .chip:last-child { border-right: 0; }
     .chip:hover { color: var(--fg); background: var(--row-hi); }
     .chip.active { color: var(--accent); background: rgba(122,162,247,0.08); }
 
-    main { width: 100%; margin: 0; padding: 0; }
-    .item { border-bottom: 1px solid var(--line); background: var(--row); }
+    main { width: 100%; margin: 0; padding: 0; animation: fadeIn 0.16s ease-out; }
+    @keyframes fadeIn { from{opacity:0.65;} to{opacity:1;} }
+    .item { border-bottom: 1px solid var(--line); background: var(--row); contain: layout style; }
     .item.is-new { animation: flashNew 1s ease-out; }
-    .item.is-append { animation: rowIn 0.24s cubic-bezier(0.22,1,0.36,1) both; }
-    @keyframes flashNew { 0%{background:rgba(122,162,247,0.12);} 100%{background:var(--row);} }
-    @keyframes rowIn { from{opacity:0;transform:translateY(4px);} to{opacity:1;transform:translateY(0);} }
+    @keyframes flashNew { 0%{background:rgba(122,162,247,0.1);} 100%{background:var(--row);} }
 
     .row {
       width: 100%;
@@ -106,6 +119,7 @@
       background: transparent; border: 0;
       color: var(--fg); font-family: var(--mono); font-size: 11px; line-height: 1.35;
       text-align: left; cursor: pointer;
+      transition: background 0.12s ease;
     }
     .row:hover { background: var(--row-hi); }
     .item.open .row { background: var(--row-open); }
@@ -113,7 +127,8 @@
     .chev {
       color: var(--dim); width: 12px; height: 12px; flex-shrink: 0;
       display: inline-flex; align-items: center; justify-content: center;
-      transition: transform 0.2s cubic-bezier(0.22,1,0.36,1), color 0.12s;
+      transition: transform 0.2s cubic-bezier(0.22,1,0.36,1), color 0.12s ease;
+      will-change: transform;
     }
     .chev svg { width: 11px; height: 11px; display: block; }
     .item.open .chev { transform: rotate(90deg); color: var(--accent); }
@@ -140,11 +155,12 @@
     .panel-wrap {
       display: grid; grid-template-rows: 0fr;
       transition: grid-template-rows 0.22s cubic-bezier(0.22,1,0.36,1);
+      will-change: grid-template-rows;
     }
     .item.open .panel-wrap { grid-template-rows: 1fr; }
     .panel-inner { overflow: hidden; }
     .panel {
-      padding: 4px 8px 8px 24px;
+      padding: 4px 8px 8px 27px;
       background: #020203;
       border-top: 1px solid #111115;
       opacity: 0; transform: translateY(-2px);
@@ -163,35 +179,36 @@
 
     .cmd-box {
       position: relative;
-      background: #000000; border: 1px solid var(--line);
-      padding: 6px 8px; overflow-x: auto;
+      background: #000; border: 1px solid var(--line);
+      padding: 6px 46px 6px 8px; overflow-x: auto;
     }
     .cmd-box pre {
-      margin: 0; color: var(--code);
-      font-family: var(--mono); font-size: 10.5px; line-height: 1.45;
+      margin: 0; color: var(--fg);
+      font-family: var(--mono); font-size: 10.5px; line-height: 1.5;
       white-space: pre-wrap; word-break: break-word;
     }
+    /* fish shell tokens */
+    .sh-cmd { color: var(--sh-cmd); }
+    .sh-danger { color: var(--sh-danger); }
+    .sh-flag { color: var(--sh-flag); }
+    .sh-str { color: var(--sh-str); }
+    .sh-op { color: var(--sh-op); }
+    .sh-path { color: var(--sh-path); }
+    .sh-var { color: var(--sh-var); }
+    .sh-cmt { color: var(--sh-cmt); font-style: italic; }
+
     .copy-btn {
       position: absolute; top: 4px; right: 4px;
       height: 18px; padding: 0 5px;
-      background: var(--bar); border: 1px solid var(--line);
+      background: #050507; border: 1px solid var(--line);
       color: var(--muted); font-family: var(--mono); font-size: 9.5px; cursor: pointer;
+      transition: color 0.12s ease, border-color 0.12s ease;
     }
     .copy-btn:hover { color: var(--fg); border-color: var(--line-hi); }
     .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
 
     .empty { padding: 18px 10px; color: var(--dim); font-size: 11px; border-bottom: 1px solid var(--line); }
-    .sentinel {
-      text-align: center; color: var(--dim); font-size: 10px;
-      padding: 10px 0; min-height: 28px;
-    }
-    .spinner {
-      display: inline-block; width: 9px; height: 9px;
-      border: 1.5px solid var(--line-hi); border-top-color: var(--accent);
-      border-radius: 50%; vertical-align: middle; margin-right: 6px;
-      animation: spin 0.7s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    .sentinel { text-align: center; color: var(--dim); font-size: 10px; padding: 8px 0; min-height: 24px; }
 
     @media (max-width: 640px) {
       .stat, .dur, .ts-date { display: none; }
@@ -233,7 +250,8 @@
   </main>
 
   <script>
-    const PAGE_SIZE = 30;
+    const INITIAL_SIZE = 200;
+    const PAGE_SIZE = 200;
     const listEl = document.getElementById("list");
     const sentinelEl = document.getElementById("sentinel");
     const dotEl = document.getElementById("dot");
@@ -269,6 +287,44 @@
       if (!Number.isFinite(n)) return "";
       return n < 1000 ? `${Math.round(n)}ms` : `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}s`;
     }
+
+    // Fish-shell style syntax highlighter (XSS-safe: escapes before wrapping)
+    const DANGER_CMDS = new Set(["sudo", "rm", "kill", "pkill", "killall", "chmod", "chown", "dd", "mkfs", "reboot", "shutdown"]);
+    const TOKEN_RE = /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(&&|\|\||\|>>|>>|<<|2>&1|&>|[|;&><])|(\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)|(--?[A-Za-z0-9][A-Za-z0-9_-]*)|(https?:\/\/[^\s]+|\/[A-Za-z0-9._\-/]+)|([A-Za-z_][A-Za-z0-9._-]*)/g;
+    function highlightFish(raw) {
+      const src = String(raw || "");
+      let outHtml = "";
+      let last = 0;
+      let expectCmd = true;
+      TOKEN_RE.lastIndex = 0;
+      let m;
+      while ((m = TOKEN_RE.exec(src)) !== null) {
+        const between = src.slice(last, m.index);
+        if (between) {
+          outHtml += esc(between);
+          if (between.includes("\n")) expectCmd = true;
+        }
+        const [full, cmt, str, op, v, flag, pth, word] = m;
+        if (cmt) outHtml += `<span class="sh-cmt">${esc(cmt)}</span>`;
+        else if (str) { outHtml += `<span class="sh-str">${esc(str)}</span>`; expectCmd = false; }
+        else if (op) { outHtml += `<span class="sh-op">${esc(op)}</span>`; if (op === "|" || op === "&&" || op === "||" || op === ";") expectCmd = true; }
+        else if (v) { outHtml += `<span class="sh-var">${esc(v)}</span>`; expectCmd = false; }
+        else if (flag) { outHtml += `<span class="sh-flag">${esc(flag)}</span>`; expectCmd = false; }
+        else if (pth) { outHtml += `<span class="sh-path">${esc(pth)}</span>`; expectCmd = false; }
+        else if (word) {
+          if (expectCmd) {
+            outHtml += `<span class="${DANGER_CMDS.has(word) ? "sh-danger" : "sh-cmd"}">${esc(word)}</span>`;
+            expectCmd = (word === "sudo" || word === "env" || word === "time" || word === "nohup");
+          } else {
+            outHtml += esc(word);
+          }
+        }
+        last = m.index + full.length;
+      }
+      if (last < src.length) outHtml += esc(src.slice(last));
+      return outHtml;
+    }
+
     function matches(it) {
       if (currentFilter === "fail" && it.ok !== false && it.exitCode === 0) return false;
       if (currentFilter === "write") {
@@ -312,7 +368,7 @@
               <span>risk <strong class="${warn ? "tag-warn" : ""}">${esc(risk)}</strong></span>
               <span>cwd <strong>${esc(it.cwd || "-")}</strong></span>
             </div>
-            <div class="cmd-box"><button class="copy-btn" type="button">copy</button><pre>${esc(it.command || "")}</pre></div>
+            <div class="cmd-box"><button class="copy-btn" type="button">copy</button><pre>${isOpen ? highlightFish(it.command) : ""}</pre></div>
           </div></div></div>
         </div>`;
     }
@@ -320,10 +376,7 @@
     function updateMeta() {
       const shown = orderedKeys.filter(k => matches(itemMap.get(k))).length;
       countEl.textContent = totalRemote != null ? `${shown}/${totalRemote}` : `${shown}`;
-      if (!initialDone) { sentinelEl.innerHTML = ""; return; }
-      if (loadingMore) sentinelEl.innerHTML = '<span class="spinner"></span>loading';
-      else if (!hasMore) sentinelEl.textContent = orderedKeys.length ? "end" : "";
-      else sentinelEl.textContent = "";
+      sentinelEl.textContent = initialDone && !hasMore && orderedKeys.length ? "end" : "";
     }
 
     function fullRender() {
@@ -363,16 +416,18 @@
       if (!listEl.querySelector(".item")) return fullRender();
       const vis = added.filter(k => matches(itemMap.get(k)));
       if (vis.length) {
+        const frag = document.createDocumentFragment();
         const tmp = document.createElement("div");
-        tmp.innerHTML = vis.map(k => buildRow(itemMap.get(k), k, "is-append")).join("");
-        while (tmp.firstChild) listEl.appendChild(tmp.firstChild);
+        tmp.innerHTML = vis.map(k => buildRow(itemMap.get(k), k)).join("");
+        while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+        listEl.appendChild(frag);
       }
       updateMeta();
     }
 
-    async function fetchPage(offset) {
+    async function fetchPage(limit, offset) {
       const t = tok(); if (!t) { out(); return null; }
-      const r = await fetch(`/api/commands?limit=${PAGE_SIZE}&offset=${offset}`, {
+      const r = await fetch(`/api/commands?limit=${limit}&offset=${offset}`, {
         headers: { Authorization: "Bearer " + t }, cache: "no-store"
       });
       if (r.status === 401) { out(); return null; }
@@ -382,7 +437,8 @@
 
     async function pollLatest() {
       try {
-        const d = await fetchPage(0); if (!d) return;
+        const limit = initialDone ? 20 : INITIAL_SIZE;
+        const d = await fetchPage(limit, 0); if (!d) return;
         const items = Array.isArray(d.commands) ? d.commands : [];
         if (typeof d.total === "number") totalRemote = d.total;
         dotEl.classList.remove("off"); dotEl.classList.add("pulse");
@@ -391,10 +447,11 @@
             const k = itemKey(it);
             if (!itemMap.has(k)) { itemMap.set(k, it); orderedKeys.push(k); }
           }
-          hasMore = typeof d.hasMore === "boolean" ? d.hasMore : items.length >= PAGE_SIZE;
+          hasMore = typeof d.hasMore === "boolean" ? d.hasMore : items.length >= limit;
           initialDone = true;
           fullRender();
-          setTimeout(checkNearBottom, 120);
+          // Quietly prefetch next chunk so scrolling has zero waiting
+          if (hasMore) setTimeout(prefetchAllQuietly, 250);
         } else {
           prependNew(items);
           updateMeta();
@@ -407,26 +464,34 @@
 
     async function loadMore() {
       if (!initialDone || !hasMore || loadingMore) return;
-      loadingMore = true; updateMeta();
+      loadingMore = true;
       try {
-        const d = await fetchPage(orderedKeys.length); if (!d) return;
+        const d = await fetchPage(PAGE_SIZE, orderedKeys.length); if (!d) return;
         const items = Array.isArray(d.commands) ? d.commands : [];
         if (typeof d.total === "number") totalRemote = d.total;
         const before = orderedKeys.length;
         appendOlder(items);
         hasMore = typeof d.hasMore === "boolean" ? d.hasMore : (items.length >= PAGE_SIZE && orderedKeys.length > before);
       } catch {}
-      finally { loadingMore = false; updateMeta(); setTimeout(checkNearBottom, 120); }
+      finally { loadingMore = false; updateMeta(); }
+    }
+
+    async function prefetchAllQuietly() {
+      // Silently warm cache up to ~600 items so scrolling feels instant
+      while (hasMore && orderedKeys.length < 600) {
+        await loadMore();
+        await new Promise(r => setTimeout(r, 120));
+      }
     }
 
     function checkNearBottom() {
       if (!initialDone || !hasMore || loadingMore) return;
       const dist = document.documentElement.scrollHeight - (window.innerHeight + window.scrollY);
-      if (dist < 420) loadMore();
+      if (dist < 1200) loadMore();
     }
     const io = new IntersectionObserver((entries) => {
       if (entries.some(e => e.isIntersecting)) loadMore();
-    }, { rootMargin: "420px 0px" });
+    }, { rootMargin: "1200px 0px" });
     io.observe(sentinelEl);
     window.addEventListener("scroll", checkNearBottom, { passive: true });
     window.addEventListener("resize", checkNearBottom, { passive: true });
@@ -434,8 +499,10 @@
     listEl.addEventListener("click", (ev) => {
       const cp = ev.target.closest(".copy-btn");
       if (cp) {
-        const pre = cp.parentElement.querySelector("pre");
-        if (pre) navigator.clipboard?.writeText(pre.textContent || "").then(() => {
+        const item = cp.closest(".item");
+        const it = item ? itemMap.get(item.dataset.key) : null;
+        const text = it ? String(it.command || "") : (cp.parentElement.querySelector("pre")?.textContent || "");
+        navigator.clipboard?.writeText(text).then(() => {
           cp.textContent = "ok"; cp.classList.add("copied");
           setTimeout(() => { cp.textContent = "copy"; cp.classList.remove("copied"); }, 1200);
         });
@@ -445,6 +512,14 @@
       const item = row.closest(".item");
       const k = item.dataset.key;
       const open = !item.classList.contains("open");
+      if (open) {
+        const pre = item.querySelector(".cmd-box pre");
+        if (pre && !pre.dataset.hl) {
+          const it = itemMap.get(k);
+          pre.innerHTML = highlightFish(it ? it.command : "");
+          pre.dataset.hl = "1";
+        }
+      }
       item.classList.toggle("open", open);
       row.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) openKeys.add(k); else openKeys.delete(k);

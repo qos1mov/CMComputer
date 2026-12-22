@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
   <title>cmc /access</title>
+  <style>html,body{background:#000!important;color-scheme:dark;}</style>
   <script>
     (function () {
       var t = ""; try { t = localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch (e) {}
@@ -15,19 +17,28 @@
       --bg: #000000;
       --bar: #000000;
       --row: #000000;
-      --row-hi: #08080b;
+      --row-hi: #070709;
       --line: #16161a;
+      --line-hi: #24242b;
       --fg: #d4d8e0;
-      --code: #c0caf5;
       --muted: #6e7681;
       --dim: #484f58;
       --accent: #7aa2f7;
       --ok: #73daca;
       --warn: #e0af68;
       --err: #f7768e;
+      --sh-cmd: #7aa2f7;
+      --sh-danger: #f7768e;
+      --sh-flag: #7dcfff;
+      --sh-str: #9ece6a;
+      --sh-op: #bb9af7;
+      --sh-path: #e0af68;
+      --sh-var: #2ac3de;
+      --sh-cmt: #565f89;
       --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
+    html { scrollbar-gutter: stable; background: #000; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
       background: var(--bg); color: var(--fg);
@@ -43,58 +54,107 @@
       border-bottom: 1px solid var(--line);
     }
     .hl, .hr { display: flex; align-items: center; gap: 6px; min-width: 0; }
-    .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); flex-shrink: 0; transition: background 0.2s; }
     .dot.off { background: var(--err); }
+    .dot.warn { background: var(--warn); animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
     nav { display: flex; align-items: center; gap: 0; }
     nav a {
       color: var(--muted); text-decoration: none; font-size: 11px;
       padding: 0 7px; height: 28px; display: inline-flex; align-items: center;
       border-bottom: 1px solid transparent; white-space: nowrap;
+      transition: color 0.14s ease, border-color 0.14s ease;
     }
     nav a:hover { color: var(--fg); }
     nav a.active { color: var(--fg); border-bottom-color: var(--accent); }
     .stat { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .quit {
+    .stat.has { color: var(--warn); }
+    .icon-btn {
       height: 28px; padding: 0 6px; background: transparent; border: 0;
-      color: var(--muted); font-family: var(--mono); font-size: 11px; cursor: pointer;
+      color: var(--muted); font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
+      transition: color 0.14s ease;
     }
-    .quit:hover { color: var(--err); }
+    .icon-btn:hover { color: var(--fg); }
+    .icon-btn.on { color: var(--ok); }
+    .icon-btn.quit:hover { color: var(--err); }
 
-    main { width: 100%; margin: 0; padding: 0; }
+    main { width: 100%; margin: 0; padding: 0; animation: fadeIn 0.16s ease-out; }
+    @keyframes fadeIn { from{opacity:0.65;} to{opacity:1;} }
+
     .item {
       border-bottom: 1px solid var(--line);
-      padding: 8px 10px;
+      padding: 9px 10px;
       background: var(--row);
+      transition: background 0.14s ease, opacity 0.2s ease, transform 0.2s cubic-bezier(0.22,1,0.36,1);
     }
     .item:hover { background: var(--row-hi); }
+    .item.removing { opacity: 0; transform: translateX(8px); }
+
     .head {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; flex-wrap: wrap; margin-bottom: 5px;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
     }
+    .title-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .rdot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--warn); }
+    .rdot.danger { background: var(--err); }
     .reason { color: var(--fg); font-weight: 500; min-width: 0; }
-    .meta { display: flex; gap: 10px; color: var(--muted); font-size: 10.5px; flex-wrap: wrap; }
+    .meta { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
     .risk { color: var(--warn); }
-    pre.cmd {
-      margin: 0 0 7px; padding: 6px 8px;
-      background: #030304; border: 1px solid var(--line);
-      color: var(--code); font-family: var(--mono); font-size: 11px; line-height: 1.45;
-      white-space: pre-wrap; word-break: break-word; overflow-x: auto;
+    .risk.danger { color: var(--err); }
+    .ts-clock { color: var(--fg); }
+    .ts-date { color: var(--dim); }
+
+    .cmd-box {
+      position: relative;
+      background: #020203; border: 1px solid var(--line);
+      padding: 7px 46px 7px 9px; margin-bottom: 8px; overflow-x: auto;
     }
-    .acts { display: flex; gap: 6px; }
+    .cmd-box pre {
+      margin: 0; color: var(--fg); font-family: var(--mono); font-size: 10.5px; line-height: 1.5;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .sh-cmd { color: var(--sh-cmd); }
+    .sh-danger { color: var(--sh-danger); }
+    .sh-flag { color: var(--sh-flag); }
+    .sh-str { color: var(--sh-str); }
+    .sh-op { color: var(--sh-op); }
+    .sh-path { color: var(--sh-path); }
+    .sh-var { color: var(--sh-var); }
+    .sh-cmt { color: var(--sh-cmt); font-style: italic; }
+
+    .copy-btn {
+      position: absolute; top: 5px; right: 5px;
+      height: 18px; padding: 0 5px;
+      background: #050507; border: 1px solid var(--line);
+      color: var(--muted); font-family: var(--mono); font-size: 9.5px; cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--fg); border-color: var(--line-hi); }
+    .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
+
+    .acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     button.act {
-      height: 22px; padding: 0 8px;
+      height: 24px; padding: 0 11px;
       background: transparent; border: 1px solid var(--line);
       color: var(--fg); font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
     button.ok { border-color: rgba(115,218,202,0.5); color: var(--ok); }
-    button.ok:hover { background: rgba(115,218,202,0.1); }
+    button.ok:hover:not(:disabled) { background: rgba(115,218,202,0.12); border-color: var(--ok); }
     button.no { border-color: rgba(247,118,142,0.5); color: var(--err); }
-    button.no:hover { background: rgba(247,118,142,0.1); }
-    .empty { padding: 18px 10px; color: var(--dim); font-size: 11px; border-bottom: 1px solid var(--line); }
+    button.no:hover:not(:disabled) { background: rgba(247,118,142,0.12); border-color: var(--err); }
+    button.act:disabled { opacity: 0.4; cursor: default; }
+    .hint { color: var(--dim); font-size: 10px; margin-left: auto; }
+
+    .empty {
+      padding: 20px 10px; color: var(--dim); font-size: 11px;
+      border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
 
     @media (max-width: 640px) {
-      .stat { display: none; }
-      .item { padding: 7px 8px; }
+      .stat, .hint, .ts-date { display: none; }
+      .item { padding: 8px 7px; }
     }
   </style>
 </head>
@@ -110,7 +170,8 @@
     </div>
     <div class="hr">
       <span id="count" class="stat">0 pending</span>
-      <button id="logout" class="quit" type="button" title="sign out">×</button>
+      <button id="notifyBtn" class="icon-btn" type="button" title="notifications">notify</button>
+      <button id="logout" class="icon-btn quit" type="button" title="sign out">×</button>
     </div>
   </header>
   <main id="list"><div class="empty">loading...</div></main>
@@ -118,9 +179,66 @@
     const listEl = document.getElementById("list");
     const dotEl = document.getElementById("dot");
     const countEl = document.getElementById("count");
+    const notifyBtn = document.getElementById("notifyBtn");
+    const seenIds = new Set();
+    let firstLoad = true;
+    let lastSig = "";
+
     function tok() { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; }
     function out() { localStorage.removeItem("cmc_token"); localStorage.removeItem("cmc_ws_token"); location.replace("/login?next=/access"); }
     function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+    function pad2(n) { return String(n).padStart(2, "0"); }
+    function fmtParts(iso) {
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return { clock: "", date: "" };
+        return {
+          clock: `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`,
+          date: `${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`
+        };
+      } catch { return { clock: "", date: "" }; }
+    }
+
+    const DANGER_CMDS = new Set(["sudo", "rm", "kill", "pkill", "killall", "chmod", "chown", "dd", "mkfs", "reboot", "shutdown"]);
+    const TOKEN_RE = /(#[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(&&|\|\||\|>>|>>|<<|2>&1|&>|[|;&><])|(\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)|(--?[A-Za-z0-9][A-Za-z0-9_-]*)|(https?:\/\/[^\s]+|\/[A-Za-z0-9._\-/]+)|([A-Za-z_][A-Za-z0-9._-]*)/g;
+    function highlightFish(raw) {
+      const src = String(raw || "");
+      let outHtml = "", last = 0, expectCmd = true, m;
+      TOKEN_RE.lastIndex = 0;
+      while ((m = TOKEN_RE.exec(src)) !== null) {
+        const between = src.slice(last, m.index);
+        if (between) { outHtml += esc(between); if (between.includes("\n")) expectCmd = true; }
+        const [full, cmt, str, op, v, flag, pth, word] = m;
+        if (cmt) outHtml += `<span class="sh-cmt">${esc(cmt)}</span>`;
+        else if (str) { outHtml += `<span class="sh-str">${esc(str)}</span>`; expectCmd = false; }
+        else if (op) { outHtml += `<span class="sh-op">${esc(op)}</span>`; if (op === "|" || op === "&&" || op === "||" || op === ";") expectCmd = true; }
+        else if (v) { outHtml += `<span class="sh-var">${esc(v)}</span>`; expectCmd = false; }
+        else if (flag) { outHtml += `<span class="sh-flag">${esc(flag)}</span>`; expectCmd = false; }
+        else if (pth) { outHtml += `<span class="sh-path">${esc(pth)}</span>`; expectCmd = false; }
+        else if (word) {
+          if (expectCmd) {
+            outHtml += `<span class="${DANGER_CMDS.has(word) ? "sh-danger" : "sh-cmd"}">${esc(word)}</span>`;
+            expectCmd = (word === "sudo" || word === "env" || word === "time" || word === "nohup");
+          } else outHtml += esc(word);
+        }
+        last = m.index + full.length;
+      }
+      if (last < src.length) outHtml += esc(src.slice(last));
+      return outHtml;
+    }
+
+    function updateNotifyBtn() {
+      const ok = typeof Notification !== "undefined" && Notification.permission === "granted";
+      notifyBtn.classList.toggle("on", ok);
+      notifyBtn.textContent = ok ? "notify:on" : "notify";
+    }
+    notifyBtn.addEventListener("click", async () => {
+      if (typeof Notification === "undefined") return;
+      try { await Notification.requestPermission(); } catch {}
+      updateNotifyBtn();
+    });
+    updateNotifyBtn();
+
     document.getElementById("logout").addEventListener("click", out);
 
     async function load() {
@@ -132,37 +250,84 @@
         const d = await r.json();
         const items = Array.isArray(d.pending) ? d.pending : [];
         dotEl.classList.remove("off");
+        dotEl.classList.toggle("warn", items.length > 0);
+        countEl.classList.toggle("has", items.length > 0);
         countEl.textContent = items.length + " pending";
-        if (!items.length) { listEl.innerHTML = '<div class="empty">queue empty</div>'; return; }
-        listEl.innerHTML = items.map(it => `
-          <div class="item">
-            <div class="head">
-              <span class="reason">${esc(it.reason || "(no reason)")}</span>
-              <span class="meta"><span class="risk">${esc(it.riskLevel || "dangerous")}</span><span>${esc(it.cwd || "-")}</span></span>
-            </div>
-            <pre class="cmd">${esc(it.command || "")}</pre>
-            <div class="acts">
-              <button class="act ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button>
-              <button class="act no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button>
-            </div>
-          </div>`).join("");
+
+        if (!firstLoad && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          for (const it of items) {
+            if (!seenIds.has(it.id)) {
+              new Notification("CMC /access", { body: it.reason || String(it.command || "").slice(0, 80) });
+            }
+          }
+        }
+        items.forEach(it => seenIds.add(it.id));
+        firstLoad = false;
+
+        const sig = items.map(it => it.id).join(",");
+        if (sig === lastSig) return;
+        lastSig = sig;
+
+        if (!items.length) {
+          listEl.innerHTML = '<div class="empty"><span>queue empty</span><span style="color:var(--ok)">ready</span></div>';
+          return;
+        }
+        listEl.innerHTML = items.map(it => {
+          const isDanger = String(it.riskLevel || "").toLowerCase() === "dangerous";
+          const ts = fmtParts(it.createdAt);
+          return `
+            <div class="item" data-id="${esc(it.id)}">
+              <div class="head">
+                <div class="title-row">
+                  <span class="rdot${isDanger ? " danger" : ""}"></span>
+                  <span class="reason">${esc(it.reason || "(no reason)")}</span>
+                </div>
+                <span class="meta">
+                  <span class="risk${isDanger ? " danger" : ""}">${esc(it.riskLevel || "dangerous")}</span>
+                  <span>${esc(it.cwd || "-")}</span>
+                  ${ts.clock ? `<span><span class="ts-clock">${esc(ts.clock)}</span> <span class="ts-date">${esc(ts.date)}</span></span>` : ""}
+                </span>
+              </div>
+              <div class="cmd-box">
+                <button class="copy-btn" type="button">copy</button>
+                <pre data-raw="${esc(it.command || "")}">${highlightFish(it.command || "")}</pre>
+              </div>
+              <div class="acts">
+                <button class="act ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button>
+                <button class="act no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button>
+                <span class="hint">${esc(it.id)}</span>
+              </div>
+            </div>`;
+        }).join("");
       } catch (e) {
-        dotEl.classList.add("off");
-        listEl.innerHTML = `<div class="empty">offline (${esc(e.message)})</div>`;
+        dotEl.classList.add("off"); dotEl.classList.remove("warn");
+        if (!lastSig) listEl.innerHTML = `<div class="empty">offline (${esc(e.message)})</div>`;
       }
     }
 
     listEl.addEventListener("click", async (ev) => {
+      const cp = ev.target.closest(".copy-btn");
+      if (cp) {
+        const pre = cp.parentElement.querySelector("pre");
+        if (pre) navigator.clipboard?.writeText(pre.dataset.raw || pre.textContent || "").then(() => {
+          cp.textContent = "ok"; cp.classList.add("copied");
+          setTimeout(() => { cp.textContent = "copy"; cp.classList.remove("copied"); }, 1200);
+        });
+        return;
+      }
       const b = ev.target.closest("button.act"); if (!b) return;
       const t = tok(); if (!t) return out();
-      b.disabled = true;
+      const card = b.closest(".item");
+      card.querySelectorAll("button.act").forEach(x => x.disabled = true);
+      card.classList.add("removing");
       await fetch(`/api/pending/${encodeURIComponent(b.dataset.id)}/${b.dataset.op}`, {
         method: "POST", headers: { Authorization: "Bearer " + t }
       });
-      load();
+      setTimeout(() => { lastSig = ""; load(); }, 180);
     });
+
     load();
-    setInterval(load, 2000);
+    setInterval(load, 1500);
   </script>
 </body>
 </html>
