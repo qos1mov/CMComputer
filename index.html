@@ -2448,7 +2448,11 @@
     let pendingItems = [];
     const accDismissed = new Map();
     window.cmcDismissPending = function (id) {
-      if (id) { accDismissed.set(String(id), Date.now() + 45000); try { closeNotif(id); } catch {} }
+      if (id) {
+        accDismissed.set(String(id), Date.now() + 45000);
+        try { if (typeof window.cmcCloseNotif === "function") window.cmcCloseNotif(id); } catch {}
+        try { window._cmcNotifBC && window._cmcNotifBC.postMessage({ type: "close", id: String(id) }); } catch {}
+      }
     };
     window.cmcUndismissPending = function (id) {
       if (id) accDismissed.delete(String(id));
@@ -2927,6 +2931,16 @@
         }
       }
     }
+    window.cmcCloseNotif = closeNotif;
+    try {
+      window._cmcNotifBC = window._cmcNotifBC || (typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("cmc-pending-notif") : null);
+      if (window._cmcNotifBC) {
+        window._cmcNotifBC.onmessage = (ev) => {
+          const d = ev && ev.data;
+          if (d && d.type === "close" && d.id) closeNotif(d.id);
+        };
+      }
+    } catch {}
     function notifyNewPending(list) {
       if (!accFirst && typeof Notification !== "undefined" && Notification.permission === "granted") {
         for (const it of list) {
@@ -2942,7 +2956,8 @@
             n.onclick = () => {
               try { window.focus(); } catch {}
               if (typeof window.cmcGo === "function") window.cmcGo("access", true);
-              try { n.close(); } catch {}
+              closeNotif(it.id);
+              try { window._cmcNotifBC && window._cmcNotifBC.postMessage({ type: "close", id: String(it.id) }); } catch {}
             };
           } catch {}
         }
