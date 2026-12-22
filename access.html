@@ -3,74 +3,194 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CMC Access — Tasdiqlash</title>
+  <title>CMC /access</title>
+  <script>
+    (function () {
+      var tok = "";
+      try { tok = localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch (e) {}
+      if (!tok) location.replace("/login?next=/access");
+    })();
+  </script>
   <style>
-    :root { --bg:#0a0b0e; --card:#111318; --border:rgba(255,255,255,0.08); --text:#e6edf3; --muted:#8b949e; --green:#30ff91; --red:#f85149; --mono:"JetBrains Mono",Menlo,monospace; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--bg); color:var(--text); font-family:var(--mono); font-size:13px; }
-    header { height:36px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; border-bottom:1px solid var(--border); background:rgba(10,11,14,0.94); }
-    header a { color:var(--muted); text-decoration:none; font-size:11.5px; }
-    header a:hover { color:var(--text); }
-    main { max-width:860px; margin:24px auto; padding:0 14px; }
-    h1 { font-size:15px; margin:0 0 6px; }
-    p.sub { color:var(--muted); font-size:12px; margin:0 0 18px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:14px; margin-bottom:12px; }
-    .cmd { background:#000; border:1px solid var(--border); border-radius:5px; padding:8px 10px; overflow-x:auto; color:var(--green); margin:8px 0; }
-    .meta { color:var(--muted); font-size:11.5px; display:flex; gap:12px; flex-wrap:wrap; }
-    .actions { display:flex; gap:8px; margin-top:10px; }
-    button { border:1px solid var(--border); background:transparent; color:var(--text); font-family:var(--mono); font-size:12px; padding:6px 12px; border-radius:5px; cursor:pointer; }
-    button.ok { border-color:var(--green); color:var(--green); }
-    button.no { border-color:var(--red); color:var(--red); }
-    .empty { color:var(--muted); text-align:center; padding:40px 16px; border:1px dashed var(--border); border-radius:8px; }
+    :root {
+      --bg: #07080a;
+      --bar: #0a0b0e;
+      --row: #0c0e12;
+      --border: rgba(255,255,255,0.08);
+      --border-hi: rgba(255,255,255,0.18);
+      --text: #e6edf3;
+      --muted: #6e7681;
+      --green: #30ff91;
+      --red: #f85149;
+      --amber: #f0b429;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: var(--mono); font-size: 11.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      height: 34px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 0 10px;
+      background: rgba(10,11,14,0.95);
+      border-bottom: 1px solid var(--border);
+    }
+    .h-left, .h-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+    .dot.off { background: var(--red); }
+    nav { display: flex; align-items: center; gap: 2px; }
+    nav a {
+      color: var(--muted); text-decoration: none; font-size: 11px;
+      padding: 2px 6px; border-radius: 3px; white-space: nowrap;
+      transition: color 0.12s, background 0.12s;
+    }
+    nav a:hover { color: var(--text); }
+    nav a.active { color: var(--text); background: rgba(255,255,255,0.06); }
+    .icon-btn {
+      background: transparent; border: 0; color: var(--muted);
+      font-family: var(--mono); font-size: 11px; padding: 2px 5px;
+      cursor: pointer; border-radius: 3px;
+    }
+    .icon-btn:hover { color: var(--red); }
+    .count { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    main { max-width: 960px; margin: 0 auto; padding: 10px; }
+    .list { border: 1px solid var(--border); border-radius: 3px; background: var(--row); overflow: hidden; }
+    .card { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    .card:last-child { border-bottom: 0; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; margin-bottom: 6px; flex-wrap: wrap; }
+    .reason { color: var(--text); font-weight: 500; }
+    .meta { color: var(--muted); font-size: 10.5px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .risk { color: var(--amber); }
+    .cmd {
+      background: #000; border: 1px solid var(--border); border-radius: 3px;
+      padding: 7px 9px; overflow-x: auto; color: var(--green);
+      font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+      margin: 6px 0 8px;
+    }
+    .actions { display: flex; gap: 6px; }
+    button.act {
+      height: 24px; padding: 0 9px;
+      background: transparent; border: 1px solid var(--border);
+      border-radius: 3px; color: var(--text);
+      font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+    }
+    button.ok { border-color: rgba(48,255,145,0.45); color: var(--green); }
+    button.ok:hover { background: rgba(48,255,145,0.1); }
+    button.no { border-color: rgba(248,81,73,0.45); color: var(--red); }
+    button.no:hover { background: rgba(248,81,73,0.1); }
+    .empty {
+      color: var(--muted); text-align: center;
+      padding: 28px 12px; font-size: 11px;
+      border: 1px solid var(--border); border-radius: 3px; background: var(--row);
+    }
+
+    @media (max-width: 640px) {
+      header { height: 32px; padding: 0 6px; }
+      main { padding: 8px 6px; }
+      .count { display: none; }
+    }
   </style>
 </head>
 <body>
   <header>
-    <div><strong>CMC /access</strong> — Kutilayotgan ruxsatlar</div>
-    <div style="display:flex;gap:12px;align-items:center;"><a href="/history">/history</a><a href="/">← Terminalga qaytish</a></div>
+    <div class="h-left">
+      <span id="dot" class="dot"></span>
+      <nav>
+        <a href="/shell">shell</a>
+        <a href="/access" class="active">access</a>
+        <a href="/history">history</a>
+      </nav>
+    </div>
+    <div class="h-right">
+      <span id="count" class="count">0</span>
+      <button id="logoutBtn" class="icon-btn" type="button" title="Chiqish">✕</button>
+    </div>
   </header>
+
   <main>
-    <h1>Kutilayotgan sudo / xavfli buyruqlar</h1>
-    <p class="sub">AI Agent yuborgan va tasdiq kutayotgan buyruqlar shu yerda real vaqtda ko'rinadi.</p>
     <div id="list" class="empty">Yuklanmoqda...</div>
   </main>
+
   <script>
     const listEl = document.getElementById("list");
+    const dotEl = document.getElementById("dot");
+    const countEl = document.getElementById("count");
+
+    function getToken() {
+      return localStorage.getItem("cmc_token") || localStorage.getItem("token") || "";
+    }
+    function forceLogin() {
+      localStorage.removeItem("cmc_token");
+      localStorage.removeItem("cmc_ws_token");
+      location.replace("/login?next=/access");
+    }
+    function esc(v) {
+      return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", forceLogin);
+
     async function load() {
+      const tok = getToken();
+      if (!tok) return forceLogin();
       try {
-        const token = localStorage.getItem("cmc_token") || localStorage.getItem("token") || "";
-        const headers = token ? { Authorization: "Bearer " + token } : {};
-        const r = await fetch("/api/pending", { headers });
+        const r = await fetch("/api/pending", {
+          headers: { Authorization: "Bearer " + tok },
+          cache: "no-store"
+        });
+        if (r.status === 401) return forceLogin();
         if (!r.ok) throw new Error("HTTP " + r.status);
         const data = await r.json();
         const items = Array.isArray(data.pending) ? data.pending : [];
+        dotEl.classList.remove("off");
+        countEl.textContent = items.length + " pending";
         if (!items.length) {
           listEl.className = "empty";
-          listEl.textContent = "Hozircha tasdiq kutayotgan buyruq yo'q.";
+          listEl.textContent = "kutilayotgan buyruq yo'q";
           return;
         }
-        listEl.className = "";
+        listEl.className = "list";
         listEl.innerHTML = items.map(it => `
           <div class="card">
-            <div class="meta"><span>Daraja: <strong>${it.riskLevel || "dangerous"}</strong></span><span>cwd: ${it.cwd || "-"}</span></div>
-            <div class="cmd">${String(it.command || "").replace(/</g, "&lt;")}</div>
-            <div class="meta">Sabab: ${it.reason || "-"}</div>
+            <div class="top">
+              <span class="reason">${esc(it.reason || "(sabab yo'q)")}</span>
+              <span class="meta">
+                <span class="risk">${esc(it.riskLevel || "dangerous")}</span>
+                <span>${esc(it.cwd || "-")}</span>
+              </span>
+            </div>
+            <div class="cmd">${esc(it.command || "")}</div>
             <div class="actions">
-              <button class="ok" onclick="act('${it.id}','approve')">Ruxsat berish</button>
-              <button class="no" onclick="act('${it.id}','deny')">Rad etish</button>
+              <button class="act ok" type="button" data-id="${esc(it.id)}" data-op="approve">ruxsat</button>
+              <button class="act no" type="button" data-id="${esc(it.id)}" data-op="deny">rad etish</button>
             </div>
           </div>`).join("");
       } catch (e) {
+        dotEl.classList.add("off");
         listEl.className = "empty";
-        listEl.textContent = "Terminal sessiyasi faol emas yoki API ulanmagan (" + e.message + ").";
+        listEl.textContent = "ulanmagan (" + e.message + ")";
       }
     }
-    async function act(id, op) {
-      const token = localStorage.getItem("cmc_token") || localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: "Bearer " + token } : {};
-      await fetch(`/api/pending/${encodeURIComponent(id)}/${op}`, { method: "POST", headers });
+
+    listEl.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("button.act");
+      if (!btn) return;
+      const tok = getToken();
+      if (!tok) return forceLogin();
+      btn.disabled = true;
+      await fetch(`/api/pending/${encodeURIComponent(btn.dataset.id)}/${btn.dataset.op}`, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + tok }
+      });
       load();
-    }
+    });
+
     load();
     setInterval(load, 2000);
   </script>

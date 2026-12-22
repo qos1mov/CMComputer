@@ -53,10 +53,6 @@
       "destination": "/api/mcp"
     },
     {
-      "source": "/access",
-      "destination": "/access.html"
-    },
-    {
       "source": "/api/pending",
       "destination": "/api/pending"
     },
@@ -69,7 +65,39 @@
       "destination": "/api/pending?action=deny&id=:id"
     },
     {
+      "source": "/",
+      "destination": "/route-home.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/login.html"
+    },
+    {
+      "source": "/login/",
+      "destination": "/login.html"
+    },
+    {
+      "source": "/shell",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/shell/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/access",
+      "destination": "/access.html"
+    },
+    {
+      "source": "/access/",
+      "destination": "/access.html"
+    },
+    {
       "source": "/history",
+      "destination": "/history.html"
+    },
+    {
+      "source": "/history/",
       "destination": "/history.html"
     },
     {

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="uz">
 <head>
+  <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}if(!t){location.replace("/login?next=/shell");}})();</script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
@@ -1039,6 +1040,10 @@
           <button type="button" class="sess-tab" data-sess="dev">dev</button>
           <button type="button" class="sess-tab" id="btn-new-session" title="Yangi tmux session">+</button>
         </div>
+        <nav class="hud-nav" style="display:flex;align-items:center;gap:2px;margin-left:6px;">
+          <a href="/access" style="color:var(--muted);text-decoration:none;font-size:10.5px;padding:2px 5px;border-radius:3px;">access</a>
+          <a href="/history" style="color:var(--muted);text-decoration:none;font-size:10.5px;padding:2px 5px;border-radius:3px;">history</a>
+        </nav>
       </div>
 
       <div class="hud-right">
@@ -1370,6 +1375,8 @@
       localStorage.removeItem("cmc_token");
       localStorage.removeItem("cmc_ws_token");
       state.token = "";
+      location.replace("/login");
+      return;
       state.wsToken = "";
       stopSseStream();
       if (ws) {

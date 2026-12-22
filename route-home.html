@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CMC</title>
+  <style>html,body{margin:0;background:#0a0b0e;color:#8b949e;font-family:monospace;font-size:11px;}</style>
+  <script>
+    (function () {
+      var tok = "";
+      try { tok = localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch (e) {}
+      location.replace(tok ? "/shell" : "/login");
+    })();
+  </script>
+</head>
+<body></body>
+</html>

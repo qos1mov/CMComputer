@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CMC /login</title>
+  <script>
+    (function () {
+      var tok = "";
+      try { tok = localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch (e) {}
+      if (tok) {
+        var params = new URLSearchParams(location.search);
+        var next = params.get("next") || "/shell";
+        if (!/^\/(shell|access|history)(\/|\?|$)/.test(next)) next = "/shell";
+        location.replace(next);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #07080a;
+      --bar: #0a0b0e;
+      --panel: #0c0e12;
+      --border: rgba(255,255,255,0.09);
+      --border-hi: rgba(255,255,255,0.22);
+      --text: #e6edf3;
+      --muted: #6e7681;
+      --green: #30ff91;
+      --red: #f85149;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: var(--mono); font-size: 11.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+    .ver { color: var(--muted); font-size: 10.5px; }
+
+    main {
+      min-height: calc(100vh - 34px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 12px;
+    }
+    .box {
+      width: 100%;
+      max-width: 320px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 16px;
+    }
+    .title {
+      font-size: 12px;
+      font-weight: 600;
+      margin: 0 0 3px;
+      color: var(--text);
+    }
+    .sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+    label {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 0 0 4px;
+    }
+    input {
+      width: 100%;
+      height: 30px;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 0 9px;
+      margin-bottom: 10px;
+      outline: none;
+      transition: border-color 0.14s;
+    }
+    input:focus { border-color: var(--border-hi); }
+    .err {
+      min-height: 14px;
+      font-size: 10.5px;
+      color: var(--red);
+      margin: 0 0 8px;
+      display: none;
+    }
+    .err.show { display: block; }
+    button {
+      width: 100%;
+      height: 30px;
+      background: transparent;
+      border: 1px solid var(--green);
+      border-radius: 3px;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      transition: background 0.14s;
+    }
+    button:hover:not(:disabled) { background: rgba(48,255,145,0.08); }
+    button:disabled { opacity: 0.5; cursor: default; }
+
+    @media (max-width: 640px) {
+      header { height: 32px; padding: 0 8px; }
+      main { min-height: calc(100vh - 32px); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span><span>CMC /login</span></div>
+    <span class="ver">auth required</span>
+  </header>
+  <main>
+    <form id="loginForm" class="box" autocomplete="on">
+      <h1 class="title">Kirish</h1>
+      <p class="sub">shell · access · history</p>
+      <label for="email">Email / Username</label>
+      <input id="email" name="email" type="text" autocomplete="username" required autofocus />
+      <label for="password">Parol</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required />
+      <div id="err" class="err"></div>
+      <button id="submitBtn" type="submit">
+        <span id="btnText">Kirish</span>
+        <span>→</span>
+      </button>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById("loginForm");
+    const emailEl = document.getElementById("email");
+    const passEl = document.getElementById("password");
+    const errEl = document.getElementById("err");
+    const btn = document.getElementById("submitBtn");
+    const btnText = document.getElementById("btnText");
+
+    function showErr(msg) {
+      errEl.textContent = msg;
+      errEl.classList.add("show");
+    }
+
+    function getNext() {
+      const p = new URLSearchParams(location.search).get("next") || "/shell";
+      return /^\/(shell|access|history)(\/|\?|$)/.test(p) ? p : "/shell";
+    }
+
+    try {
+      const savedEmail = localStorage.getItem("cmc_email") || "";
+      if (savedEmail) emailEl.value = savedEmail;
+    } catch {}
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errEl.classList.remove("show");
+      btn.disabled = true;
+      btnText.textContent = "Tekshirilmoqda...";
+      try {
+        const r = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: emailEl.value.trim(), password: passEl.value })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || !data.ok) {
+          throw new Error(data.error || ("HTTP " + r.status));
+        }
+        const tok = data.token || data.wsToken || "";
+        localStorage.setItem("cmc_email", emailEl.value.trim());
+        localStorage.setItem("cmc_token", tok);
+        if (data.wsToken) localStorage.setItem("cmc_ws_token", data.wsToken);
+        if (data.wsHost) localStorage.setItem("cmc_ws_host", data.wsHost);
+        if (data.host) localStorage.setItem("cmc_host", data.host);
+        if (data.mcpUrl || data.url) localStorage.setItem("cmc_mcp_url", data.mcpUrl || data.url);
+        location.replace(getNext());
+      } catch (err) {
+        showErr(err?.message || "Kirishda xatolik");
+        btn.disabled = false;
+        btnText.textContent = "Kirish";
+      }
+    });
+  </script>
+</body>
+</html>
