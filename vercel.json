@@ -103,6 +103,18 @@
     {
       "source": "/api/commands",
       "destination": "/api/commands"
+    },
+    {
+      "source": "/api/danger-mode",
+      "destination": "/api/danger-mode"
+    },
+    {
+      "source": "/api/danger-mode/enable",
+      "destination": "/api/danger-mode?action=enable"
+    },
+    {
+      "source": "/api/danger-mode/disable",
+      "destination": "/api/danger-mode?action=disable"
     }
   ],
   "headers": [

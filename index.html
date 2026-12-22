@@ -1030,6 +1030,25 @@
     body[data-spa="history"] #btn-toggle-deck,
     body[data-spa="history"] #btn-toggle-inspector,
     body[data-spa="history"] #btn-logout { display: none !important; }
+    .dm-btn { background: transparent; border: 1px solid #2b2b34; color: #6e7681; font-family: var(--mono); font-size: 10px; height: 20px; padding: 0 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .dm-btn:hover { color: #d4d8e0; border-color: #484f58; }
+    .dm-btn.active { border-color: #f7768e; color: #f7768e; background: rgba(247,118,142,0.12); }
+    .dm-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82); backdrop-filter: blur(6px); z-index: 9999; align-items: center; justify-content: center; padding: 12px; }
+    .dm-backdrop.open { display: flex; }
+    .dm-box { width: min(100vw - 24px, 340px); background: #000; border: 1px solid #f7768e; padding: 14px; font-family: var(--mono); color: #d4d8e0; }
+    .dm-title { font-size: 12px; font-weight: 700; color: #f7768e; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .dm-sub { font-size: 10.5px; color: #6e7681; margin-bottom: 10px; line-height: 1.4; }
+    .dm-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+    .dm-chip { background: #000; border: 1px solid #222; color: #8b949e; font-family: var(--mono); font-size: 10.5px; padding: 4px 8px; cursor: pointer; }
+    .dm-chip.active { border-color: #f7768e; color: #f7768e; background: rgba(247,118,142,0.12); }
+    .dm-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .dm-input { flex: 1; min-width: 0; background: #050505; border: 1px solid #222; color: #d4d8e0; font-family: var(--mono); font-size: 11px; padding: 6px 8px; outline: none; }
+    .dm-input:focus { border-color: #f7768e; }
+    .dm-select { background: #050505; border: 1px solid #222; color: #d4d8e0; font-family: var(--mono); font-size: 11px; padding: 6px; }
+    .dm-err { color: #f7768e; font-size: 10.5px; margin-bottom: 8px; display: none; }
+    .dm-acts { display: flex; gap: 6px; }
+    .dm-go { flex: 1; background: #f7768e; color: #000; border: 1px solid #f7768e; font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 7px; cursor: pointer; }
+    .dm-cancel { background: transparent; color: #8b949e; border: 1px solid #222; font-family: var(--mono); font-size: 11px; padding: 7px 12px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -1285,7 +1304,7 @@
       <div class="spa-bar">
         <div class="spa-bar-info">
           <span id="spa-acc-count">0 pending</span>
-          <button id="spa-acc-notify" class="spa-notify-btn" type="button">notify</button>
+          <div style="display:flex;align-items:center;gap:6px"><button id="dm-open-btn" class="dm-btn" type="button">danger:off</button><button id="spa-acc-notify" class="spa-notify-btn" type="button">notify</button></div>
         </div>
       </div>
       <div id="spa-acc-list"><div class="spa-empty">loading...</div></div>
@@ -2357,6 +2376,8 @@
               } else if (evType === "pending_resolved") {
                 pendingItems = pendingItems.filter((p) => p.id !== payload.id);
                 renderPendingUI();
+              } else if (evType === "danger_mode") {
+                if (typeof window.cmcOnDangerModeEvent === "function") window.cmcOnDangerModeEvent(payload);
               } else if (evType === "command_logged") {
                 refreshAllInspectorData();
               }
@@ -2813,6 +2834,137 @@
     if (tok()) {
       window.cmcStartLoops();
     }
+  })();
+  </script>
+  <div class="dm-backdrop" id="dm-modal-backdrop">
+    <div class="dm-box">
+      <div class="dm-title"><span>DANGER MODE</span><button type="button" id="dm-close-x" class="dm-cancel" style="padding:1px 6px">×</button></div>
+      <div class="dm-sub">Yoqilganda guard filtri vaqtincha o'chadi va hamma buyruq /access kutmasdan ishlaydi. Muddat tugagach avtomatik qulflanadi.</div>
+      <div class="dm-presets" id="dm-presets">
+        <button type="button" class="dm-chip" data-sec="5">5s</button>
+        <button type="button" class="dm-chip" data-sec="30">30s</button>
+        <button type="button" class="dm-chip active" data-sec="60">1m</button>
+        <button type="button" class="dm-chip" data-sec="300">5m</button>
+        <button type="button" class="dm-chip" data-sec="900">15m</button>
+        <button type="button" class="dm-chip" data-sec="custom">custom</button>
+      </div>
+      <div class="dm-row" id="dm-custom-row" style="display:none">
+        <input type="number" id="dm-custom-val" class="dm-input" min="5" value="10" placeholder="Miqdor" />
+        <select id="dm-custom-unit" class="dm-select">
+          <option value="1">sec</option>
+          <option value="60" selected>min</option>
+          <option value="3600">hour</option>
+        </select>
+      </div>
+      <div class="dm-row">
+        <input type="password" id="dm-pass" class="dm-input" placeholder="Login paroli" autocomplete="current-password" />
+      </div>
+      <div class="dm-err" id="dm-err"></div>
+      <div class="dm-acts">
+        <button type="button" class="dm-cancel" id="dm-cancel-btn">cancel</button>
+        <button type="button" class="dm-go" id="dm-enable-btn">enable danger mode</button>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function () {
+    const btn = document.getElementById("dm-open-btn");
+    const backdrop = document.getElementById("dm-modal-backdrop");
+    const presets = document.getElementById("dm-presets");
+    const customRow = document.getElementById("dm-custom-row");
+    const customVal = document.getElementById("dm-custom-val");
+    const customUnit = document.getElementById("dm-custom-unit");
+    const passEl = document.getElementById("dm-pass");
+    const errEl = document.getElementById("dm-err");
+    const enableBtn = document.getElementById("dm-enable-btn");
+    let selPreset = "60";
+    let expiresMs = 0;
+    function tok() { try { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch { return ""; } }
+    function fmtLeft(ms) {
+      const s = Math.max(0, Math.ceil(ms / 1000));
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+      const p = (n) => String(n).padStart(2, "0");
+      return h > 0 ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+    }
+    function applyState(st) {
+      const exp = st && st.active && st.expiresAt ? Date.parse(st.expiresAt) : 0;
+      expiresMs = Number.isFinite(exp) && exp > Date.now() ? exp : 0;
+      renderBtn();
+    }
+    function renderBtn() {
+      const left = expiresMs - Date.now();
+      if (left > 0) {
+        btn.classList.add("active");
+        btn.textContent = `DANGER ${fmtLeft(left)} · lock`;
+        btn.title = "Bosilsa darhol qulflanadi";
+      } else {
+        expiresMs = 0;
+        btn.classList.remove("active");
+        btn.textContent = "danger:off";
+        btn.title = "Danger Mode yoqish (parol talab qilinadi)";
+      }
+    }
+    async function pollDm() {
+      const t = tok(); if (!t) return;
+      try {
+        const r = await fetch("/api/danger-mode", { headers: { Authorization: "Bearer " + t }, cache: "no-store" });
+        if (r.ok) applyState(await r.json());
+      } catch {}
+    }
+    function closeModal() { backdrop.classList.remove("open"); errEl.style.display = "none"; passEl.value = ""; }
+    btn.addEventListener("click", async () => {
+      if (expiresMs > Date.now()) {
+        const t = tok(); if (!t) return;
+        try {
+          const r = await fetch("/api/danger-mode/disable", { method: "POST", headers: { Authorization: "Bearer " + t } });
+          if (r.ok) applyState(await r.json());
+        } catch {}
+        return;
+      }
+      backdrop.classList.add("open");
+      setTimeout(() => passEl.focus(), 20);
+    });
+    document.getElementById("dm-close-x").addEventListener("click", closeModal);
+    document.getElementById("dm-cancel-btn").addEventListener("click", closeModal);
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeModal(); });
+    presets.addEventListener("click", (e) => {
+      const c = e.target.closest(".dm-chip"); if (!c) return;
+      presets.querySelectorAll(".dm-chip").forEach(x => x.classList.remove("active"));
+      c.classList.add("active");
+      selPreset = c.dataset.sec || "60";
+      customRow.style.display = selPreset === "custom" ? "flex" : "none";
+    });
+    async function doEnable() {
+      errEl.style.display = "none";
+      const password = passEl.value;
+      if (!password) { errEl.textContent = "Parol kiriting."; errEl.style.display = "block"; return; }
+      const durationSec = selPreset === "custom"
+        ? Math.max(5, Math.round((Number(customVal.value) || 60) * (Number(customUnit.value) || 1)))
+        : Math.max(5, Number(selPreset) || 60);
+      enableBtn.disabled = true;
+      try {
+        const r = await fetch("/api/danger-mode/enable", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password, durationSec }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { errEl.textContent = d.error || ("HTTP " + r.status); errEl.style.display = "block"; return; }
+        applyState(d);
+        closeModal();
+      } catch (e) {
+        errEl.textContent = e.message || "Xato";
+        errEl.style.display = "block";
+      } finally {
+        enableBtn.disabled = false;
+      }
+    }
+    enableBtn.addEventListener("click", doEnable);
+    passEl.addEventListener("keydown", (e) => { if (e.key === "Enter") doEnable(); });
+    window.cmcOnDangerModeEvent = applyState;
+    setInterval(renderBtn, 500);
+    setInterval(pollDm, 2000);
+    pollDm();
   })();
   </script>
 </body>
