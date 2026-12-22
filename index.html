@@ -1643,6 +1643,8 @@
         fontSize: state.fontSize,
         lineHeight: 1.18,
         scrollback: 50000,
+        scrollSensitivity: 1.5,
+        fastScrollSensitivity: 5,
         scrollOnUserInput: true,
         rightClickSelectsWord: true,
         macOptionIsMeta: true,
@@ -1694,6 +1696,23 @@
         term.loadAddon(webgl);
       } catch {}
 
+      // OSC 52 clipboard handler so drag-select inside tmux (mouse on) copies like Kitty
+      try {
+        term.parser?.registerOscHandler(52, (data) => {
+          const idx = data.indexOf(";");
+          if (idx === -1) return false;
+          const b64 = data.slice(idx + 1).trim();
+          if (!b64 || b64 === "?") return false;
+          try {
+            const bin = atob(b64);
+            const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+            const txt = new TextDecoder().decode(bytes);
+            if (txt) navigator.clipboard?.writeText(txt).catch(() => {});
+          } catch {}
+          return true;
+        });
+      } catch {}
+
       term.onData((data) => {
         let payload = data;
         if (ctrlSticky && payload.length === 1) {
@@ -1736,13 +1755,23 @@
           }).catch(() => {});
           return false;
         }
-        // Shift+PageUp / Shift+PageDown -> scrollback
+        // Shift+PageUp / Shift+PageDown -> scrollback (normal buffer or tmux wheel burst)
         if (ev.shiftKey && ev.key === "PageUp") {
-          term.scrollPages(-1);
+          if (term.buffer.active.type === "alternate" && ws && ws.readyState === WebSocket.OPEN) {
+            const n = Math.max(5, Math.floor(term.rows / 2));
+            for (let i = 0; i < n; i++) ws.send("\x1b[<64;1;1M");
+          } else {
+            term.scrollPages(-1);
+          }
           return false;
         }
         if (ev.shiftKey && ev.key === "PageDown") {
-          term.scrollPages(1);
+          if (term.buffer.active.type === "alternate" && ws && ws.readyState === WebSocket.OPEN) {
+            const n = Math.max(5, Math.floor(term.rows / 2));
+            for (let i = 0; i < n; i++) ws.send("\x1b[<65;1;1M");
+          } else {
+            term.scrollPages(1);
+          }
           return false;
         }
         // Alacritty/Kitty Shift+Enter CSI-u sequence (multiline prompt in Claude Code / fish / vim)
@@ -1815,7 +1844,13 @@
           const linePx = Math.max(14, state.fontSize * 1.3);
           const lines = Math.trunc(touchAccumY / linePx);
           if (lines !== 0) {
-            term.scrollLines(lines);
+            if (term.buffer.active.type === "alternate" && ws && ws.readyState === WebSocket.OPEN) {
+              const seq = lines > 0 ? "\x1b[<65;1;1M" : "\x1b[<64;1;1M";
+              const count = Math.min(8, Math.abs(lines));
+              for (let i = 0; i < count; i++) ws.send(seq);
+            } else {
+              term.scrollLines(lines);
+            }
             touchAccumY -= lines * linePx;
           }
         }
@@ -2164,8 +2199,22 @@
     // ================= REAL-TIME SSE + TELEMETRY + PENDING APPROVALS =================
     let sseAbort = null;
     let pendingItems = [];
+    const accDismissed = new Map();
+    window.cmcDismissPending = function (id) {
+      if (id) accDismissed.set(String(id), Date.now() + 15000);
+    };
+    window.cmcUndismissPending = function (id) {
+      if (id) accDismissed.delete(String(id));
+    };
+    window.cmcFilterPending = function (items) {
+      const now = Date.now();
+      for (const [k, exp] of accDismissed) {
+        if (exp <= now) accDismissed.delete(k);
+      }
+      return (Array.isArray(items) ? items : []).filter((p) => p && !accDismissed.has(String(p.id)));
+    };
 
-    window.cmcApplyShellPending = function (items) { pendingItems = Array.isArray(items) ? items : []; renderPendingUI(); };
+    window.cmcApplyShellPending = function (items) { pendingItems = window.cmcFilterPending(items); renderPendingUI(); };
     function renderPendingUI() {
       pendingCountEl.textContent = String(pendingItems.length);
       btnPendingBadge.classList.toggle("visible", pendingItems.length > 0);
@@ -2203,12 +2252,14 @@
 
     async function resolvePending(id, action) {
       if (!id) return;
+      window.cmcDismissPending(id);
       pendingItems = pendingItems.filter((p) => p.id !== id);
       renderPendingUI();
       if (typeof window.cmcSyncPending === "function") window.cmcSyncPending(pendingItems);
       try {
         await apiFetch(`/api/pending/${encodeURIComponent(id)}/${action}`, { method: "POST" });
       } catch (e) {
+        window.cmcUndismissPending(id);
         alert(e.message);
       }
     }
@@ -2308,7 +2359,7 @@
         ]);
         applyTelemetry(await tRes.json());
         const pData = await pRes.json();
-        pendingItems = pData.pending || [];
+        pendingItems = window.cmcFilterPending(pData.pending || []);
         renderPendingUI();
         const cData = await cRes.json();
         renderAuditList(cData.commands || []);
@@ -2370,10 +2421,13 @@
               if (evType === "telemetry") {
                 applyTelemetry(payload);
               } else if (evType === "pending_added") {
-                pendingItems.push(payload);
-                renderPendingUI();
-                navigator.vibrate?.([40, 30, 40]);
+                if (payload && payload.id && !accDismissed.has(String(payload.id)) && !pendingItems.some((p) => p.id === payload.id)) {
+                  pendingItems.push(payload);
+                  renderPendingUI();
+                  navigator.vibrate?.([40, 30, 40]);
+                }
               } else if (evType === "pending_resolved") {
+                if (payload && payload.id) window.cmcDismissPending(payload.id);
                 pendingItems = pendingItems.filter((p) => p.id !== payload.id);
                 renderPendingUI();
               } else if (evType === "danger_mode") {
@@ -2563,7 +2617,7 @@
     accNotify.addEventListener("click", async () => { if (typeof Notification !== "undefined") try { await Notification.requestPermission(); } catch {} updNotify(); });
     updNotify();
     window.cmcSyncPending = function (items) {
-      const list = Array.isArray(items) ? items : [];
+      const list = typeof window.cmcFilterPending === "function" ? window.cmcFilterPending(items) : (Array.isArray(items) ? items : []);
       window._cmcLastPending = list;
       accCount.textContent = list.length + " pending";
       accCount.style.color = list.length ? "#e0af68" : "#6e7681";
@@ -2588,7 +2642,7 @@
         const r = await fetch("/api/pending", { headers: { Authorization: "Bearer " + t }, cache: "no-store" });
         if (!r.ok) throw new Error("HTTP " + r.status);
         const d = await r.json();
-        const items = Array.isArray(d.pending) ? d.pending : [];
+        const items = typeof window.cmcFilterPending === "function" ? window.cmcFilterPending(d.pending) : (Array.isArray(d.pending) ? d.pending : []);
         if (typeof window.cmcApplyShellPending === "function") window.cmcApplyShellPending(items);
         accCount.textContent = items.length + " pending";
         accCount.style.color = items.length ? "#e0af68" : "#6e7681";
@@ -2961,6 +3015,15 @@
     }
     enableBtn.addEventListener("click", doEnable);
     passEl.addEventListener("keydown", (e) => { if (e.key === "Enter") doEnable(); });
+    window.cmcOnDangerModeEvent = applyState;
+    setInterval(renderBtn, 500);
+    setInterval(pollDm, 2000);
+    pollDm();
+  })();
+  </script>
+</body>
+</html>
+=== "Enter") doEnable(); });
     window.cmcOnDangerModeEvent = applyState;
     setInterval(renderBtn, 500);
     setInterval(pollDm, 2000);
