@@ -1433,6 +1433,36 @@
 
         <div class="set-card">
           <div class="set-card-hd">
+            <div style="min-width:0;flex:1 1 280px">
+              <div class="set-card-title">Sudo Vault (MCP only)<span id="set-sudo-badge" class="set-badge">NOT SET</span></div>
+              <div class="set-card-sub">Verified before saving (wrong passwords are rejected). AES-256-GCM encrypted on your local PC. Used strictly by MCP run_command when a sudo command is approved or allowed — never in /shell, never returned to the browser.</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              <button type="button" class="set-btn ghost" id="set-sudo-clear-btn" style="display:none;padding:4px 8px;font-size:10px">Remove</button>
+              <button type="button" class="set-btn" id="set-sudo-toggle-btn" style="padding:4px 10px;font-size:10px">Set password</button>
+            </div>
+          </div>
+          <form class="set-add-form" id="set-sudo-form" style="display:none;margin-top:12px" autocomplete="off">
+            <div class="set-field">
+              <label for="set-sudo-login-in">CMC login password (to authorize)</label>
+              <input id="set-sudo-login-in" type="password" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" data-protonpass-ignore="true" placeholder="Enter your CMC login password" />
+            </div>
+            <div class="set-field">
+              <label for="set-sudo-pass-in">Local PC sudo password</label>
+              <input id="set-sudo-pass-in" type="password" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" data-protonpass-ignore="true" placeholder="Enter local sudo password" />
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1 / -1">
+              <span id="set-sudo-msg" style="font-size:11px;color:#6e7681"></span>
+              <div style="display:flex;gap:8px">
+                <button type="button" class="set-btn ghost" id="set-sudo-cancel-btn">Cancel</button>
+                <button type="submit" class="set-btn" id="set-sudo-save-btn">Save encrypted</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="set-card">
+          <div class="set-card-hd">
             <div>
               <div class="set-card-title">Command Guard Policies</div>
               <div class="set-card-sub">Set default behavior for MCP commands when Danger Mode is off: Block immediately, require /access approval, or Allow automatically.</div>
@@ -3888,11 +3918,95 @@
       window._cmcEchoPred = 0;
       syncEchoUi();
     });
-    refreshBtn?.addEventListener("click", loadRules);
-    window.cmcLoadSettings = loadRules;
+    const sudoBadge = document.getElementById("set-sudo-badge");
+    const sudoToggleBtn = document.getElementById("set-sudo-toggle-btn");
+    const sudoClearBtn = document.getElementById("set-sudo-clear-btn");
+    const sudoForm = document.getElementById("set-sudo-form");
+    const sudoLoginIn = document.getElementById("set-sudo-login-in");
+    const sudoPassIn = document.getElementById("set-sudo-pass-in");
+    const sudoMsg = document.getElementById("set-sudo-msg");
+    const sudoCancelBtn = document.getElementById("set-sudo-cancel-btn");
+    const sudoSaveBtn = document.getElementById("set-sudo-save-btn");
+    function setSudoUi(d) {
+      const cfg = Boolean(d && d.configured);
+      if (sudoBadge) {
+        sudoBadge.className = cfg ? "set-badge mode-allow" : "set-badge";
+        sudoBadge.textContent = cfg ? "CONFIGURED" : "NOT SET";
+      }
+      if (sudoClearBtn) sudoClearBtn.style.display = cfg ? "inline-flex" : "none";
+      if (sudoToggleBtn) sudoToggleBtn.textContent = cfg ? "Update password" : "Set password";
+    }
+    async function loadSudoVault() {
+      const t = tok(); if (!t) return;
+      try {
+        const r = await fetch("/api/sudo-vault", { headers: { Authorization: "Bearer " + t }, cache: "no-store" });
+        if (!r.ok) return;
+        setSudoUi(await r.json());
+      } catch {}
+    }
+    sudoToggleBtn?.addEventListener("click", () => {
+      if (!sudoForm) return;
+      const open = sudoForm.style.display !== "none";
+      sudoForm.style.display = open ? "none" : "grid";
+      if (sudoMsg) { sudoMsg.textContent = ""; sudoMsg.style.color = "#6e7681"; }
+      if (!open) setTimeout(() => sudoLoginIn?.focus(), 20);
+    });
+    sudoCancelBtn?.addEventListener("click", () => {
+      if (sudoForm) sudoForm.style.display = "none";
+      if (sudoLoginIn) sudoLoginIn.value = "";
+      if (sudoPassIn) sudoPassIn.value = "";
+      if (sudoMsg) sudoMsg.textContent = "";
+    });
+    sudoForm?.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const t = tok(); if (!t) return;
+      const loginPassword = sudoLoginIn?.value || "";
+      const sudoPassword = sudoPassIn?.value || "";
+      if (!loginPassword || !sudoPassword) {
+        if (sudoMsg) { sudoMsg.textContent = "Enter both passwords."; sudoMsg.style.color = "#f7768e"; }
+        return;
+      }
+      if (sudoSaveBtn) { sudoSaveBtn.disabled = true; sudoSaveBtn.innerHTML = '<span class="cmc-spin sm"></span> Saving...'; }
+      try {
+        const r = await fetch("/api/sudo-vault", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
+          body: JSON.stringify({ loginPassword, sudoPassword }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+        setSudoUi(d);
+        if (sudoLoginIn) sudoLoginIn.value = "";
+        if (sudoPassIn) sudoPassIn.value = "";
+        if (sudoForm) sudoForm.style.display = "none";
+        window.cmcToast?.("Sudo password encrypted and saved locally.", "ok");
+      } catch (e) {
+        if (sudoMsg) { sudoMsg.textContent = e.message || "Failed to save."; sudoMsg.style.color = "#f7768e"; }
+      } finally {
+        if (sudoSaveBtn) { sudoSaveBtn.disabled = false; sudoSaveBtn.textContent = "Save encrypted"; }
+      }
+    });
+    sudoClearBtn?.addEventListener("click", async () => {
+      const t = tok(); if (!t) return;
+      sudoClearBtn.disabled = true;
+      try {
+        const r = await fetch("/api/sudo-vault", { method: "DELETE", headers: { Authorization: "Bearer " + t } });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+        setSudoUi(d);
+        window.cmcToast?.("Sudo vault cleared.", "");
+      } catch (e) {
+        window.cmcToast?.(e.message || "Failed to remove.", "err");
+      } finally {
+        sudoClearBtn.disabled = false;
+      }
+    });
+    refreshBtn?.addEventListener("click", () => { loadRules(); loadSudoVault(); });
+    window.cmcLoadSettings = () => { loadRules(); loadSudoVault(); };
     // Direct /settings load fix: cmcStartLoops() runs in an earlier <script> before window.cmcLoadSettings is defined
     if (tok() && (document.body.dataset.spa === "settings" || location.pathname.replace(/\/+$/, "") === "/settings")) {
       loadRules();
+      loadSudoVault();
     }
   })();
   </script>

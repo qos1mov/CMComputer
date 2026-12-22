@@ -117,6 +117,10 @@
       "destination": "/api/guard-rules?id=:id"
     },
     {
+      "source": "/api/sudo-vault",
+      "destination": "/api/sudo-vault"
+    },
+    {
       "source": "/api/commands",
       "destination": "/api/commands"
     },
