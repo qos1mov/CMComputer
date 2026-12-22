@@ -1020,6 +1020,16 @@
     body[data-spa="history"] #btn-toggle-deck,
     body[data-spa="history"] #btn-toggle-inspector,
     body[data-spa="history"] #btn-logout { display: none !important; }
+    body[data-spa="access"] #btn-cmd-palette,
+    body[data-spa="access"] #btn-upload-trigger,
+    body[data-spa="access"] #btn-toggle-deck,
+    body[data-spa="access"] #btn-toggle-inspector,
+    body[data-spa="access"] #btn-logout,
+    body[data-spa="history"] #btn-cmd-palette,
+    body[data-spa="history"] #btn-upload-trigger,
+    body[data-spa="history"] #btn-toggle-deck,
+    body[data-spa="history"] #btn-toggle-inspector,
+    body[data-spa="history"] #btn-logout { display: none !important; }
   </style>
 </head>
 <body>
@@ -2255,13 +2265,17 @@
         .slice()
         .reverse()
         .slice(0, 15)
-        .map(
-          (r) => `
+        .map((r) => {
+          const ok = r.ok !== false && (r.exitCode === undefined || r.exitCode === null || r.exitCode === 0);
+          const statusLabel = ok ? "ok" : `exit:${r.exitCode ?? "?"}`;
+          const dur = r.durationMs != null ? ` · ${r.durationMs}ms` : "";
+          const cmdShort = String(r.command || "").trim();
+          return `
         <div class="list-row">
-          <div style="color:${r.result === "success" ? "var(--text)" : "var(--red)"};word-break:break-all">${esc(r.command)}</div>
-          <div style="color:var(--muted);font-size:10px">${esc(r.result)} · ${r.durationMs}ms · ${esc(r.cwd)}</div>
-        </div>`
-        )
+          <div style="color:${ok ? "var(--text)" : "var(--red)"};word-break:break-all;white-space:pre-wrap;max-height:58px;overflow-y:auto;font-size:10.5px;line-height:1.35">${esc(cmdShort)}</div>
+          <div style="color:var(--muted);font-size:10px;margin-top:2px"><span style="color:${ok ? "var(--green)" : "var(--red)"}">${esc(statusLabel)}</span>${esc(dur)} · ${esc(r.cwd || "-")}</div>
+        </div>`;
+        })
         .join("");
     }
 
