@@ -611,6 +611,18 @@
       border: 1px solid #27272a; border-radius: 6px; overflow: hidden;
       font-family: var(--mono); color: #f4f4f5;
     }
+    .cmc-toast-wrap {
+      position: fixed; right: 14px; bottom: 14px; z-index: 1200;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    }
+    .cmc-toast {
+      background: #070708; border: 1px solid #27272a; border-radius: 4px;
+      color: #f4f4f5; font-family: var(--mono); font-size: 11px;
+      padding: 8px 12px; max-width: min(360px, calc(100vw - 28px));
+      word-break: break-word; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    }
+    .cmc-toast.err { border-color: rgba(247,118,142,0.55); color: #f7768e; }
+    .cmc-toast.ok { border-color: rgba(115,218,202,0.45); color: #73daca; }
     @media (max-width: 680px) {
       .set-rule { flex-direction: column; align-items: flex-start; }
       .set-rule-ctrl { width: 100%; justify-content: space-between; }
@@ -2291,16 +2303,7 @@
       const btn = e.target.closest(".sess-tab");
       if (!btn) return;
       if (btn.id === "btn-new-session") {
-        const nextNum = knownSessions.length + 1;
-        const name = prompt("New tmux session name (e.g. ai, build, logs):", `s${nextNum}`);
-        if (name && name.trim()) {
-          const clean = name.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 20);
-          if (clean) {
-            if (!knownSessions.includes(clean)) knownSessions.push(clean);
-            saveKnownSessions();
-            startShell(clean);
-          }
-        }
+        if (typeof window.cmcOpenNewSessionModal === "function") window.cmcOpenNewSessionModal();
         return;
       }
       const sess = btn.dataset.sess;
@@ -2675,12 +2678,29 @@
     document.getElementById("btn-close-inspector").addEventListener("click", () => toggleInspector(false));
     btnPendingBadge.addEventListener("click", () => { if (typeof window.cmcGo === "function") window.cmcGo("access", true); else toggleInspector(true); });
 
-    document.getElementById("btn-upload-trigger").addEventListener("click", () => hiddenFileInput.click());
+    const uploadBtn = document.getElementById("btn-upload-trigger");
+    uploadBtn.addEventListener("click", () => hiddenFileInput.click());
     hiddenFileInput.addEventListener("change", async () => {
       const file = hiddenFileInput.files?.[0];
       if (!file) return;
       hiddenFileInput.value = "";
+      if (file.name.startsWith(".")) {
+        window.cmcToast?.("Dotfiles are blocked for security.", "err");
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        window.cmcToast?.("File too large (max 15 MB).", "err");
+        return;
+      }
+      uploadBtn.disabled = true;
+      const origHtml = uploadBtn.innerHTML;
+      uploadBtn.innerHTML = `<span class="cmc-spin sm"></span>`;
       const reader = new FileReader();
+      reader.onerror = () => {
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = origHtml;
+        window.cmcToast?.("Failed to read selected file.", "err");
+      };
       reader.onload = async () => {
         const b64 = String(reader.result || "").split(",")[1] || "";
         try {
@@ -2689,14 +2709,15 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ filename: file.name, contentBase64: b64 }),
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Upload failed");
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(`# Uploaded: ${data.path}\r`);
-          }
-          alert(`Yuklandi: ${data.path}`);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || ("Upload failed (HTTP " + res.status + ")"));
+          const kb = Math.max(1, Math.round((data.size || file.size || 0) / 1024));
+          window.cmcToast?.(`Uploaded: ${data.path} (${kb} KB)`, "ok");
         } catch (err) {
-          alert(err.message);
+          window.cmcToast?.(err.message || "Upload failed.", "err");
+        } finally {
+          uploadBtn.disabled = false;
+          uploadBtn.innerHTML = origHtml;
         }
       };
       reader.readAsDataURL(file);
@@ -3807,6 +3828,110 @@
     if (tok() && (document.body.dataset.spa === "settings" || location.pathname.replace(/\/+$/, "") === "/settings")) {
       loadRules();
     }
+  })();
+  </script>
+  <div class="cmc-toast-wrap" id="cmc-toast-wrap" aria-live="polite"></div>
+  <div class="set-modal-bg" id="new-sess-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-sess-title">
+    <div class="set-modal" style="max-width:380px">
+      <div class="set-card-hd">
+        <div>
+          <div class="set-card-title" id="new-sess-title">New tmux session</div>
+          <div class="set-card-sub">Letters, numbers, dashes, and underscores only.</div>
+        </div>
+        <button type="button" class="set-del" id="new-sess-close-x" title="Close">×</button>
+      </div>
+      <form class="set-add-form" id="new-sess-form" autocomplete="off">
+        <div class="set-field">
+          <label for="new-sess-in">Session name</label>
+          <input id="new-sess-in" type="text" placeholder="e.g. ai, build, logs" maxlength="24" autocomplete="off" spellcheck="false" required />
+        </div>
+        <div class="set-form-foot">
+          <div class="set-msg" id="new-sess-msg"></div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button type="button" class="set-btn ghost" id="new-sess-cancel">Cancel</button>
+            <button type="submit" class="set-btn" id="new-sess-submit">Create &amp; Open</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+  (function () {
+    const wrap = document.getElementById("cmc-toast-wrap");
+    window.cmcToast = function (msg, kind) {
+      if (!wrap || !msg) return;
+      const el = document.createElement("div");
+      el.className = "cmc-toast" + (kind ? " " + kind : "");
+      el.textContent = String(msg);
+      wrap.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity 0.25s"; setTimeout(() => el.remove(), 260); }, 3600);
+    };
+
+    const bg = document.getElementById("new-sess-backdrop");
+    const form = document.getElementById("new-sess-form");
+    const inp = document.getElementById("new-sess-in");
+    const msg = document.getElementById("new-sess-msg");
+    const btnOk = document.getElementById("new-sess-submit");
+    const btnX = document.getElementById("new-sess-close-x");
+    const btnC = document.getElementById("new-sess-cancel");
+    if (!bg || !form || !inp) return;
+
+    function open() {
+      msg.className = "set-msg"; msg.textContent = "";
+      const existing = Array.from(document.querySelectorAll(".sess-tab[data-sess]")).map((el) => el.dataset.sess);
+      let n = existing.length + 1;
+      while (existing.includes("s" + n)) n++;
+      inp.value = "s" + n;
+      bg.classList.add("open");
+      setTimeout(() => { inp.focus(); inp.select(); }, 20);
+    }
+    function close() { bg.classList.remove("open"); }
+    window.cmcOpenNewSessionModal = open;
+
+    btnX?.addEventListener("click", close);
+    btnC?.addEventListener("click", close);
+    bg.addEventListener("click", (e) => { if (e.target === bg) close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && bg.classList.contains("open")) close(); });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const clean = inp.value.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24);
+      if (!clean) { msg.className = "set-msg err"; msg.textContent = "Enter a valid session name."; return; }
+      btnOk.disabled = true;
+      btnOk.innerHTML = `<span class="cmc-spin sm dark"></span> Creating...`;
+      msg.className = "set-msg"; msg.textContent = "";
+      try {
+        const res = await fetch(`${typeof getBackendBaseUrl === "function" ? getBackendBaseUrl() : ""}/api/sessions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + (localStorage.getItem("cmc_ws_token") || localStorage.getItem("cmc_token") || ""),
+            "ngrok-skip-browser-warning": "1",
+          },
+          body: JSON.stringify({ name: clean }),
+        });
+        if (res.status === 404 || res.status === 405) {
+          // Older backend still running before restart: fall back cleanly to WS new-session -A -s
+          close();
+          if (typeof startShell === "function") startShell(clean);
+          window.cmcToast?.(`Opening session '${clean}'...`, "ok");
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        close();
+        if (typeof startShell === "function") startShell(clean);
+        window.cmcToast?.(`Session '${clean}' ready.`, "ok");
+      } catch (err) {
+        // Fallback so web never dead-ends on brief relay blip
+        close();
+        if (typeof startShell === "function") startShell(clean);
+        window.cmcToast?.(`Opening '${clean}' via shell...`, "");
+      } finally {
+        btnOk.disabled = false;
+        btnOk.textContent = "Create & Open";
+      }
+    });
   })();
   </script>
 </body>
