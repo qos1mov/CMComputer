@@ -3,103 +3,104 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CMC /access</title>
+  <title>cmc /access</title>
   <script>
     (function () {
-      var tok = "";
-      try { tok = localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch (e) {}
-      if (!tok) location.replace("/login?next=/access");
+      var t = ""; try { t = localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch (e) {}
+      if (!t) location.replace("/login?next=/access");
     })();
   </script>
   <style>
     :root {
-      --bg: #07080a;
-      --bar: #0a0b0e;
-      --row: #0c0e12;
-      --border: rgba(255,255,255,0.08);
-      --border-hi: rgba(255,255,255,0.18);
-      --text: #e6edf3;
+      --bg: #0c0d10;
+      --bar: #0e1014;
+      --row: #0c0d10;
+      --row-hi: #12151c;
+      --line: #1e2128;
+      --fg: #d4d8e0;
+      --code: #c0caf5;
       --muted: #6e7681;
-      --green: #30ff91;
-      --red: #f85149;
-      --amber: #f0b429;
+      --dim: #484f58;
+      --accent: #7aa2f7;
+      --ok: #73daca;
+      --warn: #e0af68;
+      --err: #f7768e;
       --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
     html, body {
-      margin: 0; padding: 0;
-      background: var(--bg); color: var(--text);
-      font-family: var(--mono); font-size: 11.5px;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--fg);
+      font-family: var(--mono); font-size: 11px;
       -webkit-font-smoothing: antialiased;
     }
     header {
       position: sticky; top: 0; z-index: 20;
-      height: 34px;
+      height: 28px;
       display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; padding: 0 10px;
-      background: rgba(10,11,14,0.95);
-      border-bottom: 1px solid var(--border);
+      padding: 0 6px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--line);
     }
-    .h-left, .h-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
-    .dot.off { background: var(--red); }
-    nav { display: flex; align-items: center; gap: 2px; }
+    .hl, .hr { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+    .dot.off { background: var(--err); }
+    nav { display: flex; align-items: center; gap: 0; }
     nav a {
       color: var(--muted); text-decoration: none; font-size: 11px;
-      padding: 2px 6px; border-radius: 3px; white-space: nowrap;
-      transition: color 0.12s, background 0.12s;
+      padding: 0 7px; height: 28px; display: inline-flex; align-items: center;
+      border-bottom: 1px solid transparent; white-space: nowrap;
     }
-    nav a:hover { color: var(--text); }
-    nav a.active { color: var(--text); background: rgba(255,255,255,0.06); }
-    .icon-btn {
-      background: transparent; border: 0; color: var(--muted);
-      font-family: var(--mono); font-size: 11px; padding: 2px 5px;
-      cursor: pointer; border-radius: 3px;
+    nav a:hover { color: var(--fg); }
+    nav a.active { color: var(--fg); border-bottom-color: var(--accent); }
+    .stat { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .quit {
+      height: 28px; padding: 0 6px; background: transparent; border: 0;
+      color: var(--muted); font-family: var(--mono); font-size: 11px; cursor: pointer;
     }
-    .icon-btn:hover { color: var(--red); }
-    .count { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .quit:hover { color: var(--err); }
 
-    main { max-width: 960px; margin: 0 auto; padding: 10px; }
-    .list { border: 1px solid var(--border); border-radius: 3px; background: var(--row); overflow: hidden; }
-    .card { padding: 10px 12px; border-bottom: 1px solid var(--border); }
-    .card:last-child { border-bottom: 0; }
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; margin-bottom: 6px; flex-wrap: wrap; }
-    .reason { color: var(--text); font-weight: 500; }
-    .meta { color: var(--muted); font-size: 10.5px; display: flex; gap: 10px; flex-wrap: wrap; }
-    .risk { color: var(--amber); }
-    .cmd {
-      background: #000; border: 1px solid var(--border); border-radius: 3px;
-      padding: 7px 9px; overflow-x: auto; color: var(--green);
-      font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
-      margin: 6px 0 8px;
+    main { width: 100%; margin: 0; padding: 0; }
+    .item {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 10px;
+      background: var(--row);
     }
-    .actions { display: flex; gap: 6px; }
+    .item:hover { background: var(--row-hi); }
+    .head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 5px;
+    }
+    .reason { color: var(--fg); font-weight: 500; min-width: 0; }
+    .meta { display: flex; gap: 10px; color: var(--muted); font-size: 10.5px; flex-wrap: wrap; }
+    .risk { color: var(--warn); }
+    pre.cmd {
+      margin: 0 0 7px; padding: 6px 8px;
+      background: #08090c; border: 1px solid var(--line);
+      color: var(--code); font-family: var(--mono); font-size: 11px; line-height: 1.45;
+      white-space: pre-wrap; word-break: break-word; overflow-x: auto;
+    }
+    .acts { display: flex; gap: 6px; }
     button.act {
-      height: 24px; padding: 0 9px;
-      background: transparent; border: 1px solid var(--border);
-      border-radius: 3px; color: var(--text);
-      font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+      height: 22px; padding: 0 8px;
+      background: transparent; border: 1px solid var(--line);
+      color: var(--fg); font-family: var(--mono); font-size: 10.5px; cursor: pointer;
     }
-    button.ok { border-color: rgba(48,255,145,0.45); color: var(--green); }
-    button.ok:hover { background: rgba(48,255,145,0.1); }
-    button.no { border-color: rgba(248,81,73,0.45); color: var(--red); }
-    button.no:hover { background: rgba(248,81,73,0.1); }
-    .empty {
-      color: var(--muted); text-align: center;
-      padding: 28px 12px; font-size: 11px;
-      border: 1px solid var(--border); border-radius: 3px; background: var(--row);
-    }
+    button.ok { border-color: rgba(115,218,202,0.5); color: var(--ok); }
+    button.ok:hover { background: rgba(115,218,202,0.1); }
+    button.no { border-color: rgba(247,118,142,0.5); color: var(--err); }
+    button.no:hover { background: rgba(247,118,142,0.1); }
+    .empty { padding: 18px 10px; color: var(--dim); font-size: 11px; border-bottom: 1px solid var(--line); }
 
     @media (max-width: 640px) {
-      header { height: 32px; padding: 0 6px; }
-      main { padding: 8px 6px; }
-      .count { display: none; }
+      .stat { display: none; }
+      .item { padding: 7px 8px; }
     }
   </style>
 </head>
 <body>
   <header>
-    <div class="h-left">
+    <div class="hl">
       <span id="dot" class="dot"></span>
       <nav>
         <a href="/shell">shell</a>
@@ -107,90 +108,59 @@
         <a href="/history">history</a>
       </nav>
     </div>
-    <div class="h-right">
-      <span id="count" class="count">0</span>
-      <button id="logoutBtn" class="icon-btn" type="button" title="Chiqish">✕</button>
+    <div class="hr">
+      <span id="count" class="stat">0 pending</span>
+      <button id="logout" class="quit" type="button" title="sign out">×</button>
     </div>
   </header>
-
-  <main>
-    <div id="list" class="empty">Yuklanmoqda...</div>
-  </main>
-
+  <main id="list"><div class="empty">loading...</div></main>
   <script>
     const listEl = document.getElementById("list");
     const dotEl = document.getElementById("dot");
     const countEl = document.getElementById("count");
-
-    function getToken() {
-      return localStorage.getItem("cmc_token") || localStorage.getItem("token") || "";
-    }
-    function forceLogin() {
-      localStorage.removeItem("cmc_token");
-      localStorage.removeItem("cmc_ws_token");
-      location.replace("/login?next=/access");
-    }
-    function esc(v) {
-      return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-    }
-
-    document.getElementById("logoutBtn").addEventListener("click", forceLogin);
+    function tok() { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; }
+    function out() { localStorage.removeItem("cmc_token"); localStorage.removeItem("cmc_ws_token"); location.replace("/login?next=/access"); }
+    function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+    document.getElementById("logout").addEventListener("click", out);
 
     async function load() {
-      const tok = getToken();
-      if (!tok) return forceLogin();
+      const t = tok(); if (!t) return out();
       try {
-        const r = await fetch("/api/pending", {
-          headers: { Authorization: "Bearer " + tok },
-          cache: "no-store"
-        });
-        if (r.status === 401) return forceLogin();
+        const r = await fetch("/api/pending", { headers: { Authorization: "Bearer " + t }, cache: "no-store" });
+        if (r.status === 401) return out();
         if (!r.ok) throw new Error("HTTP " + r.status);
-        const data = await r.json();
-        const items = Array.isArray(data.pending) ? data.pending : [];
+        const d = await r.json();
+        const items = Array.isArray(d.pending) ? d.pending : [];
         dotEl.classList.remove("off");
         countEl.textContent = items.length + " pending";
-        if (!items.length) {
-          listEl.className = "empty";
-          listEl.textContent = "kutilayotgan buyruq yo'q";
-          return;
-        }
-        listEl.className = "list";
+        if (!items.length) { listEl.innerHTML = '<div class="empty">queue empty</div>'; return; }
         listEl.innerHTML = items.map(it => `
-          <div class="card">
-            <div class="top">
-              <span class="reason">${esc(it.reason || "(sabab yo'q)")}</span>
-              <span class="meta">
-                <span class="risk">${esc(it.riskLevel || "dangerous")}</span>
-                <span>${esc(it.cwd || "-")}</span>
-              </span>
+          <div class="item">
+            <div class="head">
+              <span class="reason">${esc(it.reason || "(no reason)")}</span>
+              <span class="meta"><span class="risk">${esc(it.riskLevel || "dangerous")}</span><span>${esc(it.cwd || "-")}</span></span>
             </div>
-            <div class="cmd">${esc(it.command || "")}</div>
-            <div class="actions">
-              <button class="act ok" type="button" data-id="${esc(it.id)}" data-op="approve">ruxsat</button>
-              <button class="act no" type="button" data-id="${esc(it.id)}" data-op="deny">rad etish</button>
+            <pre class="cmd">${esc(it.command || "")}</pre>
+            <div class="acts">
+              <button class="act ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button>
+              <button class="act no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button>
             </div>
           </div>`).join("");
       } catch (e) {
         dotEl.classList.add("off");
-        listEl.className = "empty";
-        listEl.textContent = "ulanmagan (" + e.message + ")";
+        listEl.innerHTML = `<div class="empty">offline (${esc(e.message)})</div>`;
       }
     }
 
     listEl.addEventListener("click", async (ev) => {
-      const btn = ev.target.closest("button.act");
-      if (!btn) return;
-      const tok = getToken();
-      if (!tok) return forceLogin();
-      btn.disabled = true;
-      await fetch(`/api/pending/${encodeURIComponent(btn.dataset.id)}/${btn.dataset.op}`, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + tok }
+      const b = ev.target.closest("button.act"); if (!b) return;
+      const t = tok(); if (!t) return out();
+      b.disabled = true;
+      await fetch(`/api/pending/${encodeURIComponent(b.dataset.id)}/${b.dataset.op}`, {
+        method: "POST", headers: { Authorization: "Bearer " + t }
       });
       load();
     });
-
     load();
     setInterval(load, 2000);
   </script>
