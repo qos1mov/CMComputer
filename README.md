@@ -10,8 +10,9 @@ Pure `#000000` OLED web terminal, MCP server, multi-layer danger guard with temp
 | `/shell` | Zero-reload xterm.js + tmux terminal with inline approval banner and Waybar-matched live telemetry bar |
 | `/access` | Real-time CMC Guard approval queue (`12s` live countdown, desktop notifications, instant optimistic approve/deny) + Danger Mode toggle |
 | `/history` | Unlimited searchable command history merged from `command-history` archive + live `.state/commands.jsonl` with fish-shell syntax highlighting |
+| `/settings` | Command Guard Policies (`Block` / `Approve` / `Allow` + custom regex rules modal + Policy Tester) and timed Danger Mode control |
 
-All four routes live in a single zero-reload SPA (`index.html`), rewritten by `vercel.json`.
+All five routes live in a single zero-reload SPA (`index.html`), rewritten by `vercel.json`.
 
 ## MCP Endpoint & Tools
 
@@ -24,6 +25,7 @@ All four routes live in a single zero-reload SPA (`index.html`), rewritten by `v
 - **Docs & history:** `get_docs`, `get_recent_commands`
 
 - **Adaptive language rule (`docs/AI_GUIDE.md`):** AI assistants must automatically reply in whatever language the user writes in (Uzbek, English, Russian, etc.).
+- **Strict autonomy rule (`docs/AI_GUIDE.md`):** AI assistants must NOT ask for permission in chat before running commands. Execute commands directly via `run_command` — if CMC Guard does not block or queue a command at `/access`, just keep working. Only pause and notify the owner when CMC Guard returns a `pendingId` or hard-blocks the command.
 
 ## Multi-Layer Guard & Approval Flow
 

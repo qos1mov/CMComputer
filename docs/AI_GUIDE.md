@@ -42,14 +42,16 @@ CMC kompyuteringni AI (Gemini / Claude) orqali to'liq boshqarish uchun mo'ljalla
 
 ## QAT'IY LINK QOIDASI (Direct URL ONLY)
 - Foydalanuvchiga link berganda **HAR DOIM** to'g'ridan-to'g'ri aniq URL bering:
-  - Ruxsat berish: `[https://cmcomputer.vercel.app/access](https://cmcomputer.vercel.app/access)`
+  - Approval queue: `https://cmcomputer.vercel.app/access`
   - Terminal: `https://cmcomputer.vercel.app/shell`
-  - Tarix: `https://cmcomputer.vercel.app/history`
+  - History: `https://cmcomputer.vercel.app/history`
+  - Settings: `https://cmcomputer.vercel.app/settings`
   - Login: `https://cmcomputer.vercel.app/login`
-- **HECH QACHON** `https://www.google.com/search?q=...` yoki qidiruv redirect linkini bermang! Har doim faqat `https://cmcomputer.vercel.app/...` ko'rinishidagi toza, to'g'ri havolani chiqaring.
+- Never use search redirect URLs (such as `https://www.google.com/search?q=...`).
 
-## QAT'IY AVTONOMLIK VA `/access` QOIDASI
-- **Foydalanuvchiga hech qachon buyruq bajarishni aytmang!** ("o'zing `sudo systemctl restart ...` qilib qo'y" yoki shunga o'xshash gaplar taqiqlanadi.)
-- Har qanday kerakli buyruqni (xavfli yoki `sudo` bo'lsa ham) **o'zingiz `run_command` orqali yuboring** — agar CMC Guard uni bloklasa, u avtomatik ravishda `https://cmcomputer.vercel.app/access` ga tushadi va 12 soniya egasining ruxsatini kutadi.
-- **Oddiy narsalarga chatda qayta-qayta ruxsat so'ramang:** odatiy buyruqlarni to'g'ridan-to'g'ri bajaring. Faqat CMC Guard avtomatik bloklaganlari `/access` ga tushadi (yoki AI rostdan ham egasining tasdig'i kerak deb bilgan istisno holatda).
+## Autonomy & `/access` Rule (STRICT — NO SELF-CENSORING)
+- **Trust CMC Guard as the single source of truth.** Do NOT ask the user for permission or confirmation in chat before running commands.
+- **If CMC Guard does NOT block or require `/access` approval, execute the command and keep working.** Never invent your own extra approval prompts, "shall I proceed?", or "please confirm first" pauses.
+- **Never ask the user to run a command manually** (do not say "run `sudo systemctl restart ...` yourself").
+- Submit every needed command directly via `run_command` — if CMC Guard blocks it or queues it for approval, it automatically appears at `https://cmcomputer.vercel.app/access` (with background tab polling and desktop notifications) and waits 12 seconds for the owner. Only stop and ask the owner when CMC Guard explicitly returns `pendingId` (waiting for approval) or hard-blocks the command.
 
