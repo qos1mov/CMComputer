@@ -1,105 +1,60 @@
-# CMC MCP Server v2.3
+# CMComputer (`cmc`)
 
-Claude MCP Computer — `run_command` + xavfli buyruqlar tasdiqlash + local dashboard + **sessiya tokenlari**.
+Pure `#000000` OLED web terminal, MCP server, real-time danger approval queue, and unlimited command history archive.
 
-## Asosiy qoidalar
+**Production:** `https://cmcomputer.vercel.app`
 
-> Hech qanday fixed WORKDIR yoki sandbox yo‘q.  
-> Claude istalgan papkada ishlay oladi.  
-> **Xavfli buyruqlar** (dangerous / hard_write) uchun `confirmed: true` talab qilinadi.
+| Route | Purpose |
+| --- | --- |
+| `/login` | Owner-only authentication (`cmc_token`) |
+| `/shell` | Zero-reload xterm.js + tmux terminal with inline approval banner and Waybar-matched live telemetry bar |
+| `/access` | Real-time CMC Guard approval queue with `12s` live countdown timer, desktop notifications, and instant optimistic approve/deny |
+| `/history` | Unlimited searchable command history merged from `command-history` archive + live `.state/commands.jsonl` with fish-shell syntax highlighting |
 
-## Tool: run_command
+All four routes live in a single zero-reload SPA (`index.html`), rewritten by `vercel.json`.
 
-```json
-{
-  "command": "string (majburiy)",
-  "reason": "string (majburiy) — nima uchun bu buyruq, audit logga yoziladi",
-  "cwd": "string (ixtiyoriy)",
-  "confirmed": "boolean (ixtiyoriy)"
-}
-```
+## MCP Endpoint & Tools
 
-### Xavf darajalari
+**Endpoint:** `https://cmcomputer.vercel.app/mcp`
 
-| Daraja | confirmed kerakmi? | Misollar |
-|--------|--------------------|----------|
-| `dangerous` | **Ha** | `rm -rf /`, `dd if=...`, `git push --force`, `shutdown` |
-| `hard_write` | **Ha** | `git push`, `npm install -g`, `systemctl restart`, `vercel --prod` |
-| `write` | Yo‘q | `echo > file`, `mkdir`, `git add`, `git commit` |
-| `read_safe` | Yo‘q | `ls`, `cat`, `git status`, `ps`, `df` |
+`run_command` and `start_job` accept clean bash commands directly (no scope wrapper required).
 
-Ro‘yxat: `danger-words.json`.
+- **Execution:** `run_command` (default timeout `5m`, max `10m`), `start_job`, `job_status`, `job_logs`, `list_jobs`, `kill_job`
+- **Files & search:** `read_file`, `write_file`, `patch_file`, `list_dir`, `search_files`, `read_file_base64`, `write_file_base64`
+- **Docs & history:** `get_docs`, `get_recent_commands`
 
-## Tool: get_recent_commands
+### Strict Guard & Approval Flow
 
-```json
-{ "limit": 20 }
-```
+1. AI never delegates commands to the user — it calls `run_command` directly.
+2. Safe commands (`read_safe`, `write`) execute immediately without asking.
+3. Guard-blocked commands (`hard_write`, `dangerous`) wait up to `12s` and appear simultaneously in:
+   - `https://cmcomputer.vercel.app/access`
+   - `/shell` inline approval banner
+   - Header `!N` badge & `access (N)` nav counter
+   - Desktop notification (when granted)
+4. Running the same action directly in your own local terminal (`fish`/`bash`) is automatically detected via `command-history` (`sameAction()`), clearing `/access` immediately and notifying the AI.
 
-## Bosqich 4 — Sessiya tokeni
+## Live Waybar Telemetry Sub-Bar
 
-Har `start` da yangi bir martalik token yaratiladi (`.cmc-session.json`).
+Synced via SSE (`/api/events`) with `1.5s` fallback polling:
 
-| Buyruq | Nima qiladi |
-|--------|-------------|
-| `npm run cmc:start` | Yangi token + server fon rejimida |
-| `npm run cmc:stop` | Serverni to‘xtatadi, tokenni bekor qiladi |
-| `npm run cmc:status` | Holat (running, pid, token preview) |
-| `npm start` | Foreground (Ctrl+C = stop + token bekor) |
+- **Disk %** (`statfsSync("/")`)
+- **CPU %** (`/proc/stat`)
+- **RAM GB** (`/proc/meminfo`)
+- **Wi-Fi %** (`nmcli -t -f ACTIVE,SIGNAL,SSID dev wifi`, `/proc/net/wireless` fallback)
+- **Volume %** (`amixer` / `wpctl` / `pactl`)
+- **Battery %** (green `#30ff91` when charging/full, red `#f7768e` at `<= 20%`)
+- **Date & Time** (`ddd MMM DD HH:MM`)
 
-**Idle timeout:** 2 soat hech qanday so‘rov (MCP tool yoki dashboard) kelmasa avtomatik to‘xtaydi.  
-O‘zgartirish: `CMC_IDLE_TIMEOUT_MS=3600000` (1 soat).
+## Architecture
 
-```bash
-npm run cmc:start
-npm run cmc:status
-npm run cmc:stop
-```
+- **Frontend (`qos1mov/CMComputer`):** Single-file OLED SPA (`index.html`), Vercel API relay (`api/`), `vercel.json`
+- **Backend daemon (`cmc-backend.service`):** Express + WebSocket PTY + MCP Streamable HTTP on local port `7777`
+- **History archive (`mrdevs2011/command-history`):** Pure archive (`2026/`, `sessions/`, `README.md`) — unlimited, no line-count trimming
 
-> Eslatma: to‘liq WebSocket/PTY backend va brauzer terminali tokeni (`CMC_TOKEN`) alohida infratuzilmada. Shu repoda MCP + dashboard uchun local sessiya tokeni ishlaydi.
+## Auth & Security
 
-## Local Dashboard
-
-```
-http://127.0.0.1:3847/dashboard
-```
-
-- Server holati + sessiya token preview + idle limit  
-- Tasdiq kutayotgan buyruqlar (Ruxsat / Rad)  
-- Oxirgi buyruqlar  
-
-Port: `DASHBOARD_PORT=4000 npm start`
-
-## O‘rnatish
-
-```bash
-cd CMC
-npm install
-npm start          # yoki npm run cmc:start
-```
-
-## Claude sozlamasi
-
-```json
-{
-  "mcpServers": {
-    "cmc": {
-      "command": "npx",
-      "args": ["tsx", "/to'liq/yo'l/CMC/src/index.ts"]
-    }
-  }
-}
-```
-
-## Misollar
-
-```text
-run_command({ command: "ls -la", reason: "papka tarkibini ko'rish" })
-run_command({ command: "rm -rf /tmp/test", reason: "vaqtinchalik test papkasini tozalash" })
-→ bloklanadi + pendingId (dashboard yoki confirmed:true)
-run_command({ command: "rm -rf /tmp/test", reason: "vaqtinchalik test papkasini tozalash", confirmed: true })
-```
-
-## Log
-
-`logs/commands.log` — JSON satrlar. 5 MB → `commands.log.1`.
+- Owner-only authentication with `crypto.timingSafeEqual`
+- Strict Bearer/cookie checks (`401` on unauthorized access)
+- No query-string token exposure on `/mcp`
+- Configurable OAuth TTL (`30d` access / `365d` refresh)

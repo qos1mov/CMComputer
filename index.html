@@ -1112,6 +1112,10 @@
         <button type="button" class="sess-tab" id="btn-new-session" title="Yangi tmux session">+</button>
       </div>
       <div class="telem-group" id="hud-telemetry">
+        <span class="wb-pill wb-disk" title="Disk Ishlatilishi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+          <span id="hud-disk">—</span>
+        </span>
         <span class="wb-pill wb-cpu" title="CPU Yuklama">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
           <span id="hud-cpu">—</span>
@@ -2122,6 +2126,7 @@
     let sseAbort = null;
     let pendingItems = [];
 
+    window.cmcApplyShellPending = function (items) { pendingItems = Array.isArray(items) ? items : []; renderPendingUI(); };
     function renderPendingUI() {
       pendingCountEl.textContent = String(pendingItems.length);
       btnPendingBadge.classList.toggle("visible", pendingItems.length > 0);
@@ -2159,10 +2164,11 @@
 
     async function resolvePending(id, action) {
       if (!id) return;
+      pendingItems = pendingItems.filter((p) => p.id !== id);
+      renderPendingUI();
+      if (typeof window.cmcSyncPending === "function") window.cmcSyncPending(pendingItems);
       try {
         await apiFetch(`/api/pending/${encodeURIComponent(id)}/${action}`, { method: "POST" });
-        pendingItems = pendingItems.filter((p) => p.id !== id);
-        renderPendingUI();
       } catch (e) {
         alert(e.message);
       }
@@ -2175,13 +2181,15 @@
       if (btn) resolvePending(btn.dataset.pid, btn.dataset.act);
     });
 
+    const WB_DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    const WB_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     function updateHudClock() {
       const el = document.getElementById("hud-clock");
       if (!el) return;
       const now = new Date();
       const hh = String(now.getHours()).padStart(2, "0");
       const mm = String(now.getMinutes()).padStart(2, "0");
-      el.textContent = `${hh}:${mm}`;
+      el.textContent = `${WB_DAYS[now.getDay()]} ${WB_MONTHS[now.getMonth()]} ${String(now.getDate()).padStart(2,"0")} ${hh}:${mm}`;
     }
     updateHudClock();
     setInterval(updateHudClock, 10000);
@@ -2192,6 +2200,8 @@
       if (wifiEl) {
         wifiEl.textContent = t.wifi?.connected && t.wifi.percent !== null ? `${t.wifi.percent}%` : "--";
       }
+      const diskEl = document.getElementById("hud-disk");
+      if (diskEl && t.disk?.usagePct !== undefined) diskEl.textContent = `${Math.round(t.disk.usagePct)}%`;
       document.getElementById("hud-cpu").textContent = `${Math.round(t.cpu?.usagePct ?? 0)}%`;
       const usedGb = ((t.memory?.usedBytes || 0) / (1024 ** 3)).toFixed(1);
       document.getElementById("hud-ram").textContent = `${usedGb}G`;
@@ -2280,7 +2290,7 @@
       telemetryFallbackTimer = setInterval(() => {
         if (!state.token || !viewShell.classList.contains("active")) return;
         apiFetch("/api/telemetry").then((r) => r.json()).then(applyTelemetry).catch(() => {});
-      }, 2000);
+      }, 1500);
     }
 
     async function startSseStream() {
@@ -2342,7 +2352,7 @@
 
     document.getElementById("btn-toggle-inspector").addEventListener("click", () => toggleInspector());
     document.getElementById("btn-close-inspector").addEventListener("click", () => toggleInspector(false));
-    btnPendingBadge.addEventListener("click", () => toggleInspector(true));
+    btnPendingBadge.addEventListener("click", () => { if (typeof window.cmcGo === "function") window.cmcGo("access", true); else toggleInspector(true); });
 
     document.getElementById("btn-upload-trigger").addEventListener("click", () => hiddenFileInput.click());
     hiddenFileInput.addEventListener("change", async () => {
@@ -2507,6 +2517,26 @@
     }
     accNotify.addEventListener("click", async () => { if (typeof Notification !== "undefined") try { await Notification.requestPermission(); } catch {} updNotify(); });
     updNotify();
+    window.cmcSyncPending = function (items) {
+      const list = Array.isArray(items) ? items : [];
+      window._cmcLastPending = list;
+      accCount.textContent = list.length + " pending";
+      accCount.style.color = list.length ? "#e0af68" : "#6e7681";
+      navPcount.textContent = list.length ? ` (${list.length})` : "";
+      const sig = list.map(it => it.id).join(",");
+      if (sig === accSig) return;
+      accSig = sig;
+      if (!list.length) { accList.innerHTML = '<div class="spa-empty"><span>queue empty</span><span style="color:#73daca">ready</span></div>'; return; }
+      accList.innerHTML = list.map(it => {
+        const isDanger = String(it.riskLevel || "").toLowerCase() === "dangerous";
+        const ts = fmtParts(it.createdAt);
+        return `<div class="acc-item" data-id="${esc(it.id)}">
+          <div class="acc-head"><div class="acc-trow"><span class="acc-rdot${isDanger?" danger":""}"></span><span class="acc-reason">${esc(it.reason || "(no reason)")}</span></div>
+          <span class="acc-meta"><span class="acc-risk${isDanger?" danger":""}">${esc(it.riskLevel || "dangerous")}</span><span>${esc(it.cwd || "-")}</span>${ts.clock?`<span style="color:#d4d8e0">${esc(ts.clock)}</span> <span style="color:#484f58">${esc(ts.date)}</span>`:""}</span></div>
+          <div class="h-cmdbox"><button class="h-copy" type="button">copy</button><pre data-raw="${esc(it.command || "")}">${hlFish(it.command || "")}</pre></div>
+          <div class="acc-acts"><button class="acc-btn ok" type="button" data-id="${esc(it.id)}" data-op="approve">approve</button><button class="acc-btn no" type="button" data-id="${esc(it.id)}" data-op="deny">deny</button><span class="acc-timer" data-created="${esc(it.createdAt || "")}">12s left</span><span class="acc-hint">${esc(it.id)}</span></div></div>`;
+      }).join("");
+    };
     async function accLoad() {
       const t = tok(); if (!t) return;
       try {
@@ -2514,12 +2544,14 @@
         if (!r.ok) throw new Error("HTTP " + r.status);
         const d = await r.json();
         const items = Array.isArray(d.pending) ? d.pending : [];
+        if (typeof window.cmcApplyShellPending === "function") window.cmcApplyShellPending(items);
         accCount.textContent = items.length + " pending";
         accCount.style.color = items.length ? "#e0af68" : "#6e7681";
         navPcount.textContent = items.length ? ` (${items.length})` : "";
         if (!accFirst && typeof Notification !== "undefined" && Notification.permission === "granted") {
           for (const it of items) if (!accSeen.has(it.id)) new Notification("CMC /access", { body: it.reason || String(it.command || "").slice(0, 80) });
         }
+        window._cmcLastPending = items;
         items.forEach(it => accSeen.add(it.id)); accFirst = false;
         const sig = items.map(it => it.id).join(",");
         if (sig === accSig) return;
@@ -2545,7 +2577,11 @@
       const id = b.dataset.id, op = b.dataset.op;
       // Instant optimistic update: remove immediately, show queue empty with 0ms blank flash
       if (card) card.remove();
-      const left = accList.querySelectorAll(".acc-item").length;
+      const leftIds = Array.from(accList.querySelectorAll(".acc-item")).map(x => x.dataset.id);
+      const left = leftIds.length;
+      if (typeof window.cmcApplyShellPending === "function") {
+        window.cmcApplyShellPending((window._cmcLastPending || []).filter(p => leftIds.includes(p.id)));
+      }
       accCount.textContent = left + " pending";
       accCount.style.color = left ? "#e0af68" : "#6e7681";
       navPcount.textContent = left ? ` (${left})` : "";
@@ -2737,7 +2773,7 @@
       setTimeout(hPoll, 350);
       if (loopsStarted) return;
       loopsStarted = true;
-      setInterval(() => { if (tok()) accLoad(); }, 1500);
+      setInterval(() => { if (tok()) accLoad(); }, 1000);
       setInterval(() => { if (tok() && currentTab === "history") hPoll(); }, 1200);
       setInterval(() => {
         const now = Date.now();
