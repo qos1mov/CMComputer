@@ -77,7 +77,10 @@ function checkPassword(inputPass, envList) {
 }
 
 export default async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
+  const __orig = String(req.headers.origin || "");
+  const __allowed = __orig === "https://cmcomputer.vercel.app" || __orig.startsWith("http://localhost:") || __orig.startsWith("http://127.0.0.1:");
+  res.setHeader("Access-Control-Allow-Origin", __allowed ? __orig : "https://cmcomputer.vercel.app");
+  res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
