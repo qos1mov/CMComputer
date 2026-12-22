@@ -4,8 +4,10 @@ import { readSession } from "./session.js";
 
 const SECRET_SALT = "cmc-oauth-2.1-pkce-v1";
 const CODE_TTL_MS = 5 * 60 * 1000;
-const ACCESS_TTL_MS = 60 * 60 * 1000;
-const REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const ACCESS_TTL_SEC = Number(process.env.CMC_ACCESS_TTL_SEC) || 30 * 24 * 60 * 60;
+const ACCESS_TTL_MS = ACCESS_TTL_SEC * 1000;
+const REFRESH_TTL_DAYS = Number(process.env.CMC_REFRESH_TTL_DAYS) || 365;
+const REFRESH_TTL_MS = REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 const usedCodeJtis = new Map<string, number>();
 const revokedTokens = new Map<string, number>();

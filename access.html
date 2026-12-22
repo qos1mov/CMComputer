@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CMC Access — Tasdiqlash</title>
+  <style>
+    :root { --bg:#0a0b0e; --card:#111318; --border:rgba(255,255,255,0.08); --text:#e6edf3; --muted:#8b949e; --green:#30ff91; --red:#f85149; --mono:"JetBrains Mono",Menlo,monospace; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:var(--mono); font-size:13px; }
+    header { height:36px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; border-bottom:1px solid var(--border); background:rgba(10,11,14,0.94); }
+    header a { color:var(--muted); text-decoration:none; font-size:11.5px; }
+    header a:hover { color:var(--text); }
+    main { max-width:860px; margin:24px auto; padding:0 14px; }
+    h1 { font-size:15px; margin:0 0 6px; }
+    p.sub { color:var(--muted); font-size:12px; margin:0 0 18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:14px; margin-bottom:12px; }
+    .cmd { background:#000; border:1px solid var(--border); border-radius:5px; padding:8px 10px; overflow-x:auto; color:var(--green); margin:8px 0; }
+    .meta { color:var(--muted); font-size:11.5px; display:flex; gap:12px; flex-wrap:wrap; }
+    .actions { display:flex; gap:8px; margin-top:10px; }
+    button { border:1px solid var(--border); background:transparent; color:var(--text); font-family:var(--mono); font-size:12px; padding:6px 12px; border-radius:5px; cursor:pointer; }
+    button.ok { border-color:var(--green); color:var(--green); }
+    button.no { border-color:var(--red); color:var(--red); }
+    .empty { color:var(--muted); text-align:center; padding:40px 16px; border:1px dashed var(--border); border-radius:8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>CMC /access</strong> — Kutilayotgan ruxsatlar</div>
+    <a href="/">← Terminalga qaytish</a>
+  </header>
+  <main>
+    <h1>Kutilayotgan sudo / xavfli buyruqlar</h1>
+    <p class="sub">AI Agent yuborgan va tasdiq kutayotgan buyruqlar shu yerda real vaqtda ko'rinadi.</p>
+    <div id="list" class="empty">Yuklanmoqda...</div>
+  </main>
+  <script>
+    const listEl = document.getElementById("list");
+    async function load() {
+      try {
+        const token = localStorage.getItem("cmc_token") || localStorage.getItem("token") || "";
+        const headers = token ? { Authorization: "Bearer " + token } : {};
+        const r = await fetch("/api/pending", { headers });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const data = await r.json();
+        const items = Array.isArray(data.pending) ? data.pending : [];
+        if (!items.length) {
+          listEl.className = "empty";
+          listEl.textContent = "Hozircha tasdiq kutayotgan buyruq yo'q.";
+          return;
+        }
+        listEl.className = "";
+        listEl.innerHTML = items.map(it => `
+          <div class="card">
+            <div class="meta"><span>Daraja: <strong>${it.riskLevel || "dangerous"}</strong></span><span>cwd: ${it.cwd || "-"}</span></div>
+            <div class="cmd">${String(it.command || "").replace(/</g, "&lt;")}</div>
+            <div class="meta">Sabab: ${it.reason || "-"}</div>
+            <div class="actions">
+              <button class="ok" onclick="act('${it.id}','approve')">Ruxsat berish</button>
+              <button class="no" onclick="act('${it.id}','deny')">Rad etish</button>
+            </div>
+          </div>`).join("");
+      } catch (e) {
+        listEl.className = "empty";
+        listEl.textContent = "Terminal sessiyasi faol emas yoki API ulanmagan (" + e.message + ").";
+      }
+    }
+    async function act(id, op) {
+      const token = localStorage.getItem("cmc_token") || localStorage.getItem("token") || "";
+      const headers = token ? { Authorization: "Bearer " + token } : {};
+      await fetch(`/api/pending/${encodeURIComponent(id)}/${op}`, { method: "POST", headers });
+      load();
+    }
+    load();
+    setInterval(load, 2000);
+  </script>
+</body>
+</html>

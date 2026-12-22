@@ -1,30 +1,35 @@
-# CMC — AI Ishlash Qo'llanmasi (Claude Code Style)
+# CMC — AI Ishlash Qo'llanmasi (Claude Code Style, 15 Tool)
 
-CMC kompyuteringni AI (Gemini / Claude) orqali to'liq boshqarish uchun **Claude Code darajasidagi** toollar to'plamini beradi.
+CMC kompyuteringni AI (Gemini / Claude) orqali to'liq boshqarish uchun mo'ljallangan.
+**Muhim:** yangi sessiya boshlanganda birinchi navbatda `get_docs` toolini o'qing.
 
-## Timeout Qoidasi
+## Timeout va Barqarorlik
 - `run_command`: default **5 daqiqa (300 000 ms)**, max **10 daqiqa (600 000 ms)**.
-- Vercel Relay (`api/mcp.js`): **290 soniya (~5 daqiqa)** (Vercel Pro da 300s; Hobby tarifida platforma cheklovi 60s).
-- Har qanday timeout bo'lsa **butun process group** to'xtatiladi — orqada `python3 -` osilib qolmaydi.
+- Vercel Relay (`api/mcp.js`): **290 soniya (~5 daqiqa)** (Pro tarifda to'liq 300s; Hobby'da platforma 60s da cheklaydi).
+- Timeout bo'lganda **butun process group** to'xtatiladi — orqada osilib qoladigan `python3 -` jarayonlari bo'lmaydi.
 
-## Qaysi Toolni Qachon Ishlatish Kerak
+## Barcha 15 ta Tool
 
-| Vazifa | Tool | Izoh |
+| Vazifa | Tool | Qisqa tavsif |
 |---|---|---|
+| AI qo'llanma | `get_docs` | Shu hujjatni qaytaradi (boshida o'qish tavsiya etiladi) |
 | Tez buyruq (< 5 daq) | `run_command` | `timeout_ms` ixtiyoriy; `cwd` saqlanadi |
-| Uzoq ish (build, render, ffmpeg, test, scrape) | `start_job` | **Darhol** `jobId`, `pid`, `logPath` qaytaradi — timeout yo'q |
-| Fon ish holatini ko'rish | `job_status` | `running`/`completed`/`failed`, `exitCode`, `durationSec`, log tail |
-| Fon ish logini kuzatish | `job_logs` | `offset_bytes` bilan faqat yangi chiqishni o'qiydi (streaming kabi) |
-| Barcha fon ishlarni ko'rish | `list_jobs` | Aktiv va oxirgi tugagan joblar |
-| Fon ishni to'xtatish | `kill_job` | Process group (`SIGTERM` → `SIGKILL`) |
-| Fayl o'qish | `read_file` | Qator raqamlari bilan (`start_line`, `end_line`) |
-| Aniq tahrirlash | `patch_file` | `old_text` → `new_text` (bash escaping yo'q) |
-| Fayl yaratish/yozish | `write_file` | To'liq yozish (papkalarni o'zi yaratadi) |
-| Kod/matn qidirish | `search_files` | Tez `ripgrep` qidiruvi |
+| Uzoq ish boshlash | `start_job` | Build/render/ffmpeg/testni fonda darhol boshlaydi (`jobId` qaytaradi) |
+| Job holati | `job_status` | `running`/`completed`/`failed`, `exitCode`, `durationSec`, log tail |
+| Job loglari | `job_logs` | `offset_bytes` bilan streaming kabi faqat yangi qatorlarni o'qiydi |
+| Joblar ro'yxati | `list_jobs` | Barcha aktiv va oxirgi tugagan fon joblar |
+| Jobni to'xtatish | `kill_job` | Process group (`SIGTERM` → `SIGKILL`) |
+| Fayl o'qish (matn) | `read_file` | Qator raqamlari bilan (`start_line`, `end_line`) |
+| Fayl yozish (matn) | `write_file` | To'liq yozish (papkalarni o'zi yaratadi, escaping muammosiz) |
+| Aniq tahrirlash | `patch_file` | `old_text` → `new_text` (Claude Code Edit tool kabi) |
+| Kod qidirish | `search_files` | Tez `ripgrep` qidiruvi |
+| Papka ko'rish | `list_dir` | Fayl/papkalar turi va hajmi bilan |
+| Binary/rasm/video o'qish | `read_file_base64` | Bo'laklab (`offset_bytes`, `max_bytes`, `eof`) har qanday faylni olish |
+| Binary/rasm/video yozish | `write_file_base64` | Bo'laklab (`append: true/false`) har qanday faylni yuklash |
 | Audit tarixi | `get_recent_commands` | Oxirgi buyruqlar jurnali |
 
-## Tavsiya Etilgan Workflow (Javob Kutib O'tirmaslik Uchun)
-1. Katta build/render/skriptni `start_job` bilan boshla (`label` ber).
-2. Parallel ravishda boshqa fayllarni `read_file` / `patch_file` bilan tahrirla.
-3. Har safar kerak bo'lganda `job_status(job_id)` yoki `job_logs(job_id, offset_bytes=...)` bilan progressni tekshir.
-4. Agar xato yoki osilib qolish bo'lsa, `kill_job(job_id)` bilan to'xtat.
+## Parallel AI Agentlar Uchun Qoida
+- Bir vaqtda bir nechta agent ishlaganda har doim aniq `cwd` bering.
+- Uzoq jarayonlarni `start_job(label="...")` bilan alohida `jobId` da boshqaring.
+- Binary/rasm/video fayllarni `read_file_base64` / `write_file_base64` bilan 256 KB bo'laklarda o'tkazing.
+- Xavfli/sudo buyruqlar uchun `https://cmcomputer.vercel.app/access` sahifasidan tasdiqlash kutiladi.

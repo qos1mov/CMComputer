@@ -2,8 +2,10 @@ import crypto from "node:crypto";
 
 const SECRET_SALT = "cmc-oauth-2.1-pkce-v1";
 const CODE_TTL_MS = 5 * 60 * 1000;
-const ACCESS_TTL_MS = 60 * 60 * 1000;
-const REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const ACCESS_TTL_SEC = Number(process.env.CMC_ACCESS_TTL_SEC) || 30 * 24 * 60 * 60;
+const ACCESS_TTL_MS = ACCESS_TTL_SEC * 1000;
+const REFRESH_TTL_DAYS = Number(process.env.CMC_REFRESH_TTL_DAYS) || 365;
+const REFRESH_TTL_MS = REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000;
 const usedCodeJtis = new Map();
 const revokedTokens = new Map();
 
@@ -422,7 +424,7 @@ export default async function handler(req, res) {
       usedCodeJtis.set(payload.jti, payload.exp);
       const accessToken = `cmc_at_${signPayload({ typ: "access", cid: clientId, sub: payload.sub, scope: payload.scope || "mcp", exp: Date.now() + ACCESS_TTL_MS })}`;
       const refreshToken = `cmc_rt_${signPayload({ typ: "refresh", jti: crypto.randomBytes(16).toString("hex"), cid: clientId, sub: payload.sub, scope: payload.scope || "mcp", exp: Date.now() + REFRESH_TTL_MS })}`;
-      return res.status(200).json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600, refresh_token: refreshToken, scope: payload.scope || "mcp" });
+      return res.status(200).json({ access_token: accessToken, token_type: "Bearer", expires_in: ACCESS_TTL_SEC, refresh_token: refreshToken, scope: payload.scope || "mcp" });
     }
     if (grantType === "refresh_token") {
       const rt = String(p.refresh_token || "");
@@ -437,7 +439,7 @@ export default async function handler(req, res) {
       revokedTokens.set(rtHash, payload.exp);
       const accessToken = `cmc_at_${signPayload({ typ: "access", cid: payload.cid, sub: payload.sub, scope: payload.scope || "mcp", exp: Date.now() + ACCESS_TTL_MS })}`;
       const refreshToken = `cmc_rt_${signPayload({ typ: "refresh", jti: crypto.randomBytes(16).toString("hex"), cid: payload.cid, sub: payload.sub, scope: payload.scope || "mcp", exp: Date.now() + REFRESH_TTL_MS })}`;
-      return res.status(200).json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600, refresh_token: refreshToken, scope: payload.scope || "mcp" });
+      return res.status(200).json({ access_token: accessToken, token_type: "Bearer", expires_in: ACCESS_TTL_SEC, refresh_token: refreshToken, scope: payload.scope || "mcp" });
     }
     return res.status(400).json({ error: "unsupported_grant_type" });
   }
