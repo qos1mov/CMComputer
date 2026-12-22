@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="uz">
 <head>
-  <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}if(!t){location.replace("/login?next=/shell");}})();</script>
+  <script>(function(){var t="";try{t=localStorage.getItem("cmc_token")||localStorage.getItem("token")||"";}catch(e){}if(!t){location.replace("/login?next=/shell");}else if(location.pathname==="/"){location.replace("/shell");}})();</script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
