@@ -133,6 +133,9 @@
       font-variant-numeric: tabular-nums;
     }
     .dur { color: var(--muted); }
+    .ts { display: inline-flex; align-items: center; gap: 5px; }
+    .ts-clock { color: var(--fg); font-weight: 500; }
+    .ts-date { color: var(--dim); }
 
     .panel-wrap {
       display: grid; grid-template-rows: 0fr;
@@ -191,7 +194,7 @@
     @keyframes spin { to { transform: rotate(360deg); } }
 
     @media (max-width: 640px) {
-      .stat, .dur { display: none; }
+      .stat, .dur, .ts-date { display: none; }
       .row { padding: 6px 6px; gap: 6px; }
       .panel { padding: 4px 6px 8px 6px; }
       .chip { padding: 0 6px; }
@@ -251,9 +254,15 @@
     function out() { localStorage.removeItem("cmc_token"); localStorage.removeItem("cmc_ws_token"); location.replace("/login?next=/history"); }
     function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
     function itemKey(it) { return `${it.at || ""}|${String(it.reason || "").slice(0, 48)}|${String(it.command || "").length}`; }
-    function fmtTime(iso) {
-      try { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-GB", { hour12: false }); }
-      catch { return ""; }
+    function pad2(n) { return String(n).padStart(2, "0"); }
+    function fmtParts(iso) {
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return { clock: "", date: "", full: "" };
+        const clock = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+        const date = `${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`;
+        return { clock, date, full: `${clock} ${date}` };
+      } catch { return { clock: "", date: "", full: "" }; }
     }
     function fmtDur(ms) {
       const n = Number(ms);
@@ -279,13 +288,22 @@
       const risk = String(it.riskLevel || "unknown");
       const warn = !failed && (risk === "hard_write" || risk === "dangerous");
       const dur = fmtDur(it.durationMs);
+      const ts = fmtParts(it.at);
+      const cmdPreview = String(it.command || "").replace(/\s+/g, " ").trim().slice(0, 140);
+      const tip = [
+        it.reason ? `reason: ${it.reason}` : "",
+        `time: ${ts.full || "-"}`,
+        `exit: ${it.exitCode ?? "-"}  |  dur: ${dur || "-"}  |  risk: ${risk}`,
+        `cwd: ${it.cwd || "-"}`,
+        cmdPreview ? `cmd: ${cmdPreview}` : ""
+      ].filter(Boolean).join("\n");
       return `
         <div class="item${isOpen ? " open" : ""}${anim ? " " + anim : ""}" data-key="${esc(k)}">
-          <button class="row" type="button" aria-expanded="${isOpen ? "true" : "false"}">
+          <button class="row" type="button" aria-expanded="${isOpen ? "true" : "false"}" title="${esc(tip)}">
             <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
             <span class="sdot${failed ? " fail" : (warn ? " warn" : "")}"></span>
             <span class="reason">${esc(it.reason || "(no reason)")}</span>
-            <span class="rmeta">${dur ? `<span class="dur">${esc(dur)}</span>` : ""}<span>${esc(fmtTime(it.at))}</span></span>
+            <span class="rmeta">${dur ? `<span class="dur">${esc(dur)}</span>` : ""}<span class="ts"><span class="ts-clock">${esc(ts.clock)}</span><span class="ts-date">${esc(ts.date)}</span></span></span>
           </button>
           <div class="panel-wrap"><div class="panel-inner"><div class="panel">
             <div class="meta-line">
