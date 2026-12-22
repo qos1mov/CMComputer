@@ -149,6 +149,7 @@
     .sdot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--ok); }
     .sdot.fail { background: var(--err); }
     .sdot.warn { background: var(--warn); }
+    .sdot.run { background: var(--accent); animation: pulse 1.1s ease-in-out infinite; }
 
     .reason {
       flex: 1 1 auto; min-width: 0;
@@ -289,7 +290,7 @@
     function tok() { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; }
     function out() { localStorage.removeItem("cmc_token"); localStorage.removeItem("cmc_ws_token"); location.replace("/login?next=/history"); }
     function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
-    function itemKey(it) { return `${it.at || ""}|${String(it.reason || "").slice(0, 48)}|${String(it.command || "").length}`; }
+    function itemKey(it) { return it && it.id ? String(it.id) : `${it.at || ""}|${String(it.reason || "").slice(0, 48)}|${String(it.command || "").length}`; }
     function pad2(n) { return String(n).padStart(2, "0"); }
     function fmtParts(iso) {
       try {
@@ -379,37 +380,52 @@
       return terms.every(t => hs.includes(t));
     }
 
+    function outHtml(it) {
+      const running = it && it.status === "running" && it.exitCode == null;
+      const out = it && it.stdout ? String(it.stdout) : "";
+      const err = it && it.stderr ? String(it.stderr) : "";
+      if (running && !out && !err) {
+        return `<div class="out-box"><div class="out-label">response</div><pre style="color:#565f89">running...</pre></div>`;
+      }
+      if (!out && !err) return "";
+      let html = "";
+      if (out) html += `<div class="out-box"><button class="copy-btn" type="button" data-copy="stdout">copy</button><div class="out-label">response</div><pre>${esc(out)}</pre></div>`;
+      if (err) html += `<div class="out-box err"><button class="copy-btn" type="button" data-copy="stderr">copy</button><div class="out-label">stderr</div><pre>${esc(err)}</pre></div>`;
+      return html;
+    }
+
     function buildRow(it, k, anim = "") {
       const isOpen = openKeys.has(k);
-      const failed = it.ok === false || (typeof it.exitCode === "number" && it.exitCode !== 0);
+      const running = it.status === "running" && it.exitCode == null;
+      const failed = !running && (it.ok === false || (typeof it.exitCode === "number" && it.exitCode !== 0));
       const risk = String(it.riskLevel || "unknown");
-      const warn = !failed && (risk === "hard_write" || risk === "dangerous");
-      const dur = fmtDur(it.durationMs);
+      const warn = !running && !failed && (risk === "hard_write" || risk === "dangerous");
+      const dur = running ? "running" : fmtDur(it.durationMs);
       const ts = fmtParts(it.at);
       const cmdPreview = String(it.command || "").replace(/\s+/g, " ").trim().slice(0, 140);
       const tip = [
         it.reason ? `reason: ${it.reason}` : "",
         `time: ${ts.full || "-"}`,
-        `exit: ${it.exitCode ?? "-"}  |  dur: ${dur || "-"}  |  risk: ${risk}`,
+        `exit: ${running ? "running" : (it.exitCode ?? "-")}  |  dur: ${dur || "-"}  |  risk: ${risk}`,
         `cwd: ${it.cwd || "-"}`,
-        cmdPreview ? `cmd: ${cmdPreview}` : ""
+        cmdPreview ? `request: ${cmdPreview}` : ""
       ].filter(Boolean).join("\n");
       return `
         <div class="item${isOpen ? " open" : ""}${anim ? " " + anim : ""}" data-key="${esc(k)}">
           <button class="row" type="button" aria-expanded="${isOpen ? "true" : "false"}" title="${esc(tip)}">
             <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
-            <span class="sdot${failed ? " fail" : (warn ? " warn" : "")}"></span>
+            <span class="sdot${running ? " run" : (failed ? " fail" : (warn ? " warn" : ""))}"></span>
             <span class="reason">${esc(it.reason || "(no reason)")}</span>
-            <span class="rmeta">${dur ? `<span class="dur">${esc(dur)}</span>` : ""}<span class="ts"><span class="ts-clock">${esc(ts.clock)}</span><span class="ts-date">${esc(ts.date)}</span></span></span>
+            <span class="rmeta">${dur ? `<span class="dur"${running ? ' style="color:#7aa2f7"' : ""}>${esc(dur)}</span>` : ""}<span class="ts"><span class="ts-clock">${esc(ts.clock)}</span><span class="ts-date">${esc(ts.date)}</span></span></span>
           </button>
           <div class="panel-wrap"><div class="panel-inner"><div class="panel">
             <div class="meta-line">
-              <span>exit <strong class="${failed ? "tag-fail" : "tag-ok"}">${esc(it.exitCode ?? "-")}</strong></span>
-              ${dur ? `<span>time <strong>${esc(dur)}</strong></span>` : ""}
+              <span>status <strong class="${running ? "" : (failed ? "tag-fail" : "tag-ok")}"${running ? ' style="color:#7aa2f7"' : ""}>${running ? "running" : esc(it.exitCode ?? "-")}</strong></span>
+              ${!running && dur ? `<span>time <strong>${esc(dur)}</strong></span>` : ""}
               <span>risk <strong class="${warn ? "tag-warn" : ""}">${esc(risk)}</strong></span>
               <span>cwd <strong>${esc(it.cwd || "-")}</strong></span>
             </div>
-            <div class="cmd-box"><button class="copy-btn" type="button" data-copy="cmd">copy</button><pre>${isOpen ? highlightFish(it.command) : ""}</pre></div>
+            <div class="cmd-box"><button class="copy-btn" type="button" data-copy="cmd">copy</button><div class="out-label">request</div><pre>${isOpen ? highlightFish(it.command) : ""}</pre></div>
             <div class="out-wrap">${isOpen ? outHtml(it) : ""}</div>
           </div></div></div>
         </div>`;
@@ -431,13 +447,26 @@
 
     function prependNew(items) {
       const added = [];
+      let updated = false;
       for (const it of items) {
         const k = itemKey(it);
-        if (!itemMap.has(k)) { itemMap.set(k, it); added.push(k); }
+        if (!itemMap.has(k)) {
+          itemMap.set(k, it);
+          added.push(k);
+        } else {
+          const prev = itemMap.get(k);
+          if (prev.status !== it.status || prev.exitCode !== it.exitCode || prev.stdout !== it.stdout || prev.stderr !== it.stderr) {
+            itemMap.set(k, it);
+            updated = true;
+          }
+        }
       }
-      if (!added.length) return;
+      if (!added.length && !updated) return;
+      if (updated || !listEl.querySelector(".item")) {
+        if (added.length) orderedKeys = [...added, ...orderedKeys];
+        return fullRender();
+      }
       orderedKeys = [...added, ...orderedKeys];
-      if (!listEl.querySelector(".item")) return fullRender();
       const vis = added.filter(k => matches(itemMap.get(k)));
       if (vis.length) {
         const tmp = document.createElement("div");
