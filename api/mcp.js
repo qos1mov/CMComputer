@@ -85,7 +85,7 @@ function parseRpcText(contentType, text) {
   return trimmed ? JSON.parse(trimmed) : null;
 }
 
-async function relayToLocalDaemon(target, rpcBody, timeoutMs = 45000) {
+async function relayToLocalDaemon(target, rpcBody, timeoutMs = 290000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -214,7 +214,7 @@ export default async function handler(req, res) {
   }
 
   if (relay) {
-    const relayed = await relayToLocalDaemon(relay, body, 45000);
+    const relayed = await relayToLocalDaemon(relay, body, 290000);
     if (relayed.ok) {
       return res.status(200).json(relayed.rpc);
     }
