@@ -2396,12 +2396,14 @@
     }
 
     let telemetryFallbackTimer = null;
+    let sseConnected = false;
     function ensureTelemetryFallback() {
       if (telemetryFallbackTimer) return;
       telemetryFallbackTimer = setInterval(() => {
+        if (document.hidden || sseConnected) return;
         if (!state.token || !viewShell.classList.contains("active")) return;
         apiFetch("/api/telemetry").then((r) => r.json()).then(applyTelemetry).catch(() => {});
-      }, 1500);
+      }, 2500);
     }
 
     async function startSseStream() {
@@ -2416,6 +2418,7 @@
           headers: { "ngrok-skip-browser-warning": "1" },
         });
         if (!res.ok || !res.body) return;
+        sseConnected = true;
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buf = "";
@@ -2455,7 +2458,7 @@
             } catch {}
           }
         }
-      } catch {}
+      } catch {} finally { sseConnected = false; }
     }
 
     // ================= INSPECTOR DRAWER & FILE UPLOAD =================
@@ -2889,7 +2892,8 @@
       setTimeout(hPoll, 350);
       if (loopsStarted) return;
       loopsStarted = true;
-      setInterval(() => { if (tok()) accLoad(); }, 1000);
+      setInterval(() => { if (!document.hidden && tok()) accLoad(); }, 1500);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && tok()) accLoad(); });
       setInterval(() => { if (tok() && currentTab === "history") hPoll(); }, 1200);
       setInterval(() => {
         const now = Date.now();
@@ -3034,7 +3038,7 @@
     passEl.addEventListener("keydown", (e) => { if (e.key === "Enter") doEnable(); });
     window.cmcOnDangerModeEvent = applyState;
     setInterval(renderBtn, 500);
-    setInterval(pollDm, 2000);
+    setInterval(() => { if (!document.hidden) pollDm(); }, 5000);
     pollDm();
   })();
   </script>
@@ -3229,7 +3233,8 @@
 
     window.cmcCheckHostOnline = checkHost;
     setInterval(updateCountdown, 500);
-    setInterval(checkHost, 5000);
+    setInterval(() => { if (!document.hidden) checkHost(); }, 5000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && tok()) checkHost(); });
     setTimeout(checkHost, 800);
   })();
   </script>

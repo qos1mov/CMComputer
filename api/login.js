@@ -140,6 +140,27 @@ export default async (req, res) => {
     process.env.MCP_TOKEN,
   ].filter(Boolean);
 
+  // If Vercel holds no password hash, verify directly on the local PC backend (zero password hash stored in cloud)
+  const rawRelay = String(process.env.CMC_RELAY_URL || process.env.NGROK_DOMAIN || "").trim();
+  if (envPasswords.length === 0 && rawRelay) {
+    const base = (/^https?:\/\//i.test(rawRelay) ? rawRelay : `https://${rawRelay}`).replace(/\/mcp\/?$/i, "").replace(/\/+$/, "");
+    try {
+      const up = await fetch(`${base}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "1" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await up.json().catch(() => ({}));
+      if (!up.ok) return res.status(up.status).json({ ok: false, error: data.error || "Invalid credentials" });
+      if (envEmails.length > 0 && !checkEmail(email, envEmails)) {
+        return res.status(401).json({ ok: false, error: "Invalid email or username" });
+      }
+      return res.status(200).json(data);
+    } catch {
+      return res.status(502).json({ ok: false, error: "Host computer is offline" });
+    }
+  }
+
   // If any credentials are configured in environment variables, validate against them
   if (envEmails.length > 0 || envPasswords.length > 0) {
     const emailOk = envEmails.length === 0 || checkEmail(email, envEmails);
