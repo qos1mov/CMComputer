@@ -2418,7 +2418,7 @@
     let pendingItems = [];
     const accDismissed = new Map();
     window.cmcDismissPending = function (id) {
-      if (id) accDismissed.set(String(id), Date.now() + 15000);
+      if (id) accDismissed.set(String(id), Date.now() + 45000);
     };
     window.cmcUndismissPending = function (id) {
       if (id) accDismissed.delete(String(id));
@@ -2918,7 +2918,8 @@
       const t = tok(); if (!t) return;
       const card = b.closest(".acc-item");
       const id = b.dataset.id, op = b.dataset.op;
-      // Instant optimistic update: remove immediately, show queue empty with 0ms blank flash
+      // Lock item out of polling/SSE immediately so it NEVER flashes back while request is in-flight
+      if (typeof window.cmcDismissPending === "function") window.cmcDismissPending(id);
       if (card) card.remove();
       const leftIds = Array.from(accList.querySelectorAll(".acc-item")).map(x => x.dataset.id);
       const left = leftIds.length;
@@ -2935,7 +2936,22 @@
         accSig = Array.from(accList.querySelectorAll(".acc-item")).map(x => x.dataset.id).join(",");
       }
       fetch(`/api/pending/${encodeURIComponent(id)}/${op}`, { method: "POST", headers: { Authorization: "Bearer " + t } })
-        .catch(() => { accSig = null; accLoad(); });
+        .then(async (r) => {
+          if (!r.ok) {
+            if (typeof window.cmcUndismissPending === "function") window.cmcUndismissPending(id);
+            accSig = null;
+            accLoad();
+            window.cmcToast?.(`Action failed (HTTP ${r.status}).`, "err");
+          } else {
+            window.cmcToast?.(op === "approve" ? "Approved." : "Denied.", op === "approve" ? "ok" : "");
+          }
+        })
+        .catch(() => {
+          if (typeof window.cmcUndismissPending === "function") window.cmcUndismissPending(id);
+          accSig = null;
+          accLoad();
+          window.cmcToast?.("Network error while sending decision.", "err");
+        });
     });
 
     const histPane = document.getElementById("spa-history-pane");
