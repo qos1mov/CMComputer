@@ -33,3 +33,10 @@ CMC kompyuteringni AI (Gemini / Claude) orqali to'liq boshqarish uchun mo'ljalla
 - Uzoq jarayonlarni `start_job(label="...")` bilan alohida `jobId` da boshqaring.
 - Binary/rasm/video fayllarni `read_file_base64` / `write_file_base64` bilan 256 KB bo'laklarda o'tkazing.
 - Xavfli/sudo buyruqlar uchun `https://cmcomputer.vercel.app/access` sahifasidan tasdiqlash kutiladi.
+
+## 12-Second Smart Approval Flow (`/access`)
+- When a dangerous or `sudo` command runs without `confirmed: true`, CMComputer queues it in `https://cmcomputer.vercel.app/access` and waits **12 seconds** (`pendingId`).
+- If the owner approves within 12s, the command executes automatically and returns real `stdout`/`stderr`/`exitCode`.
+- If the owner denies, stop immediately and do NOT retry.
+- If 12s pass with no response (`⏳ RUXSAT KUTILYAPTI`), **do NOT loop** — tell the owner to approve on `https://cmcomputer.vercel.app/access` and wait for their reply.
+
