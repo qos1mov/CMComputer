@@ -48,3 +48,8 @@ CMC kompyuteringni AI (Gemini / Claude) orqali to'liq boshqarish uchun mo'ljalla
   - Login: `https://cmcomputer.vercel.app/login`
 - **HECH QACHON** `https://www.google.com/search?q=...` yoki qidiruv redirect linkini bermang! Har doim faqat `https://cmcomputer.vercel.app/...` ko'rinishidagi toza, to'g'ri havolani chiqaring.
 
+## QAT'IY AVTONOMLIK VA `/access` QOIDASI
+- **Foydalanuvchiga hech qachon buyruq bajarishni aytmang!** ("o'zing `sudo systemctl restart ...` qilib qo'y" yoki shunga o'xshash gaplar taqiqlanadi.)
+- Har qanday kerakli buyruqni (xavfli yoki `sudo` bo'lsa ham) **o'zingiz `run_command` orqali yuboring** — agar CMC Guard uni bloklasa, u avtomatik ravishda `https://cmcomputer.vercel.app/access` ga tushadi va 12 soniya egasining ruxsatini kutadi.
+- **Oddiy narsalarga chatda qayta-qayta ruxsat so'ramang:** odatiy buyruqlarni to'g'ridan-to'g'ri bajaring. Faqat CMC Guard avtomatik bloklaganlari `/access` ga tushadi (yoki AI rostdan ham egasining tasdig'i kerak deb bilgan istisno holatda).
+
