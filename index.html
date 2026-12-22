@@ -181,27 +181,28 @@
     }
     .input-box input {
       width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
+      background: #050505;
+      color: #f4f4f5;
+      border: 1px solid #222225;
+      border-radius: 4px;
       padding: 10px 36px 10px 12px;
       font-family: var(--mono);
       font-size: 13px;
       outline: none;
-      transition: border-color 0.12s;
+      transition: border-color 0.12s, background 0.12s;
       user-select: text;
     }
     .input-box input:focus {
-      border-color: var(--border-active);
+      border-color: #71717a;
+      background: #09090b;
     }
 
     .icon-btn {
       background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      border-radius: 5px;
-      padding: 5px 8px;
+      border: 1px solid #222225;
+      color: #a1a1aa;
+      border-radius: 4px;
+      padding: 5px 9px;
       font-family: var(--mono);
       font-size: 11px;
       cursor: pointer;
@@ -212,9 +213,9 @@
       transition: border-color 0.12s, color 0.12s, background 0.12s;
     }
     .icon-btn:hover {
-      border-color: var(--border-hover);
-      color: var(--text);
-      background: var(--surface-2);
+      border-color: #52525b;
+      color: #ffffff;
+      background: #141417;
     }
 
     .input-eye {
@@ -231,54 +232,27 @@
       color: var(--text);
     }
 
-    .host-link {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-family: var(--mono);
-      font-size: 11px;
-      padding: 0;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .host-link:hover {
-      color: var(--green);
-    }
-
-    .host-drawer {
-      display: none;
-      margin-top: 10px;
-      padding: 10px;
-      border: 1px dashed var(--border);
-      border-radius: 6px;
-      background: var(--surface);
-    }
-    .host-drawer.open {
-      display: block;
-    }
-
     .primary-btn {
       width: 100%;
-      margin-top: 16px;
+      margin-top: 18px;
       padding: 11px 16px;
-      background: var(--green);
+      background: #f4f4f5;
       color: #000000;
-      border: 1px solid var(--green);
-      border-radius: 6px;
+      border: 1px solid #f4f4f5;
+      border-radius: 4px;
       font-family: var(--mono);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
+      letter-spacing: 0.02em;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      transition: filter 0.12s, opacity 0.12s;
+      transition: background 0.12s, opacity 0.12s;
     }
     .primary-btn:hover:not(:disabled) {
-      filter: brightness(1.08);
+      background: #ffffff;
     }
     .primary-btn:disabled {
       opacity: 0.5;
@@ -1056,12 +1030,13 @@
   <!-- 1. LOGIN SCREEN (with integrated MCP URL) -->
   <div id="view-login">
     <div class="login-card">
-      <div class="tag-row">
-        <span class="tag-badge">CMC // OLED</span>
+      <div style="display:flex;align-items:center;gap:9px;margin-bottom:20px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f4f4f5" stroke-width="2" stroke-linecap="square"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span style="font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:0.06em;color:#f4f4f5">CMComputer</span>
       </div>
 
-      <h1 class="login-title">Sign in to Shell</h1>
-      <p class="login-sub">Sign in to open your live computer shell directly.</p>
+      <h1 class="login-title" style="letter-spacing:-0.02em;font-weight:600">Sign in</h1>
+      <p class="login-sub">Remote terminal &amp; MCP control plane.</p>
 
       <!-- MCP Connector URL integrated right on Login -->
       <div class="mcp-strip">
