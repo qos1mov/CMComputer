@@ -68,3 +68,11 @@ CMC kompyuteringni AI (Gemini / Claude) orqali to'liq boshqarish uchun mo'ljalla
 - Kompyuterda **AES-256-GCM** bilan lokal shifrlanadi (`.state/sudo-vault.key` va `.state/sudo-vault.json`, `0600`, `.state/` `0700`). Vercel'da yoki git'da saqlanmaydi.
 - Saqlashdan oldin `sudo -k -S -p "" -v` bilan tekshiriladi — noto'g'ri parol qabul qilinmaydi va saqlanmaydi.
 - Faqat MCP `run_command` chaqiruvlarida `stdin` orqali (`sudo -S -p ""`) uzatiladi va `stdout`/`stderr` dan maskalanadi. Interaktiv `/shell` da hech qachon ishlatilmaydi.
+
+## `sudo` Buyruqlarini Ishlatish Qoidasi (Qo'rqmasdan Yuboring)
+- Kerak bo'lganda `sudo` buyruqlarini `run_command` orqali to'g'ridan-to'g'ri yuboring — chatda alohida ruxsat so'ramang va to'xtab qolmang.
+- Harakat `/settings` dagi Guard Policy ga qarab avtomatik boshqariladi:
+  - **`approve`**: `https://cmcomputer.vercel.app/access` ga yuboriladi; tasdiqlansa (`approved`) bemalol bajariladi.
+  - **`block`**: darhol rad etiladi (`blocked`) va bajarilmaydi.
+  - **`allow` (doimiy ruxsat / allow always)**: hech qanday tasdiq kutilmasdan darhol bajariladi.
+- `/settings` va Sudo Vault ga tayaning — ruxsat berilgan yoki tasdiqlangan `sudo` buyruqlari to'liq ishlayveradi.
