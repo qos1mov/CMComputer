@@ -101,6 +101,22 @@
       "destination": "/index.html"
     },
     {
+      "source": "/settings",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/api/guard-rules",
+      "destination": "/api/guard-rules"
+    },
+    {
+      "source": "/api/guard-rules/:id",
+      "destination": "/api/guard-rules?id=:id"
+    },
+    {
       "source": "/api/commands",
       "destination": "/api/commands"
     },

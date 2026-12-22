@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#000000" />
   <link rel="prefetch" href="/access" />
   <link rel="prefetch" href="/history" />
-  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/shell","/access","/history"]},"eagerness":"moderate"}]}</script>
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/shell","/access","/history","/settings"]},"eagerness":"moderate"}]}</script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>CMC — Terminal & MCP</title>
@@ -507,9 +507,64 @@
     /* === SINGLE-FILE SPA PANES (ZERO RELOAD) === */
     .spa-pane { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; overflow: hidden; }
     .spa-pane.active { display: flex; }
-    #spa-access-pane, #spa-history-pane {
+    #spa-access-pane, #spa-history-pane, #spa-settings-pane {
       background: #000000; color: #d4d8e0; font-family: var(--mono); font-size: 11px;
       overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
+    }
+    /* === SETTINGS (CLASSIC MONOCHROME DEV) === */
+    .set-wrap { width: 100%; max-width: 860px; margin: 0 auto; padding: 18px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+    .set-card { background: #070708; border: 1px solid #1c1c1e; border-radius: 4px; overflow: hidden; }
+    .set-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #16161a; }
+    .set-card-title { font-size: 12px; font-weight: 600; color: #f4f4f5; letter-spacing: 0.01em; }
+    .set-card-sub { font-size: 10.5px; color: #71717a; margin-top: 2px; line-height: 1.4; }
+    .set-card-meta { font-size: 10px; color: #71717a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .set-dm-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; flex-wrap: wrap; }
+    .set-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; border: 1px solid #27272a; color: #a1a1aa; margin-left: 8px; vertical-align: middle; }
+    .set-badge.dm-on { border-color: rgba(247,118,142,0.5); color: #f7768e; background: rgba(247,118,142,0.08); }
+    .set-badge.mode-block { border-color: rgba(247,118,142,0.4); color: #f7768e; background: rgba(247,118,142,0.08); }
+    .set-badge.mode-approve { border-color: #3f3f46; color: #e4e4e7; background: rgba(244,244,245,0.06); }
+    .set-badge.mode-allow { border-color: rgba(115,218,202,0.4); color: #73daca; background: rgba(115,218,202,0.08); }
+    .set-badge.custom { border-color: #27272a; color: #71717a; }
+    .set-btn { background: #f4f4f5; color: #000000; border: 1px solid #f4f4f5; border-radius: 4px; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+    .set-btn:hover { background: #e4e4e7; border-color: #e4e4e7; }
+    .set-btn:disabled { opacity: 0.45; cursor: default; }
+    .set-btn.ghost { background: transparent; color: #a1a1aa; border-color: #27272a; font-weight: 500; }
+    .set-btn.ghost:hover { color: #f4f4f5; border-color: #52525b; background: rgba(255,255,255,0.03); }
+    .set-btn.danger { background: rgba(247,118,142,0.12); color: #f7768e; border-color: rgba(247,118,142,0.55); }
+    .set-btn.danger:hover { background: rgba(247,118,142,0.2); }
+    .set-rule { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-bottom: 1px solid #121216; }
+    .set-rule:last-child { border-bottom: 0; }
+    .set-rule-info { min-width: 0; flex: 1 1 auto; }
+    .set-rule-top { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+    .set-rule-label { font-size: 11.5px; font-weight: 600; color: #e4e4e7; }
+    .set-rule-desc { font-size: 10.5px; color: #71717a; margin-top: 3px; line-height: 1.4; }
+    .set-rule-pat { display: inline-block; margin-top: 5px; font-size: 10px; color: #a1a1aa; background: #000000; border: 1px solid #1c1c1e; border-radius: 3px; padding: 1px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .set-rule-ctrl { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .set-seg { display: inline-flex; align-items: stretch; border: 1px solid #222225; border-radius: 4px; background: #000000; overflow: hidden; }
+    .set-seg button { background: transparent; border: 0; border-right: 1px solid #1c1c1e; color: #71717a; font-family: var(--mono); font-size: 10px; padding: 5px 10px; cursor: pointer; white-space: nowrap; transition: background 0.1s, color 0.1s; }
+    .set-seg button:last-child { border-right: 0; }
+    .set-seg button:hover { color: #e4e4e7; background: rgba(255,255,255,0.04); }
+    .set-seg button.active.m-block { background: rgba(247,118,142,0.16); color: #f7768e; font-weight: 600; }
+    .set-seg button.active.m-approve { background: #f4f4f5; color: #000000; font-weight: 600; }
+    .set-seg button.active.m-allow { background: rgba(115,218,202,0.16); color: #73daca; font-weight: 600; }
+    .set-del { background: transparent; border: 1px solid #222225; border-radius: 4px; color: #71717a; font-family: var(--mono); font-size: 12px; width: 24px; height: 24px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .set-del:hover { color: #f7768e; border-color: rgba(247,118,142,0.5); background: rgba(247,118,142,0.08); }
+    .set-add-form { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .set-field { display: flex; flex-direction: column; gap: 4px; }
+    .set-field label { font-size: 10px; color: #71717a; text-transform: uppercase; letter-spacing: 0.05em; }
+    .set-field input, .set-field select { background: #000000; border: 1px solid #222225; border-radius: 4px; color: #f4f4f5; font-family: var(--mono); font-size: 11px; padding: 6px 8px; outline: none; }
+    .set-field input:focus, .set-field select:focus { border-color: #52525b; }
+    .set-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .set-msg { font-size: 10.5px; color: #71717a; min-height: 14px; }
+    .set-msg.err { color: #f7768e; }
+    .set-msg.ok { color: #73daca; }
+    @media (max-width: 680px) {
+      .set-rule { flex-direction: column; align-items: flex-start; }
+      .set-rule-ctrl { width: 100%; justify-content: space-between; }
+      .set-seg { flex: 1 1 auto; }
+      .set-seg button { flex: 1 1 0; text-align: center; padding: 6px 6px; }
+      .set-grid { grid-template-columns: 1fr; }
     }
     .spa-bar {
       position: sticky; top: 0; z-index: 20; height: 26px; min-height: 26px;
@@ -1083,6 +1138,7 @@
           <a href="/shell" data-spa="shell" class="active">shell</a>
           <a href="/access" data-spa="access">access<span id="nav-pcount" class="nav-pcount"></span></a>
           <a href="/history" data-spa="history">history</a>
+          <a href="/settings" data-spa="settings">settings</a>
         </nav>
       </div>
       <div class="hr">
@@ -1287,6 +1343,80 @@
       </div>
       <div id="spa-hist-list"><div class="spa-empty">loading...</div></div>
       <div id="spa-hist-sent" class="spa-sentinel"></div>
+    </section>
+    <section id="spa-settings-pane" class="spa-pane">
+      <div class="spa-bar">
+        <div class="spa-bar-info">
+          <span>command guard &amp; security</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span id="set-status-txt" style="color:#52525b;font-size:10px"></span>
+            <button id="set-refresh-btn" class="spa-notify-btn" type="button">refresh</button>
+          </div>
+        </div>
+      </div>
+      <div class="set-wrap">
+        <div class="set-card">
+          <div class="set-dm-row">
+            <div style="min-width:0;flex:1 1 280px">
+              <div class="set-card-title">Danger Mode<span id="set-dm-badge" class="set-badge">LOCKED</span></div>
+              <div class="set-card-sub">Temporarily bypasses guard policies so commands run without waiting for /access. Automatically re-locks when the timer expires.</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <button type="button" class="set-btn" id="set-dm-btn">Enable Danger Mode</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-card-hd">
+            <div>
+              <div class="set-card-title">Command Guard Policies</div>
+              <div class="set-card-sub">Set default behavior for MCP commands when Danger Mode is off: Block immediately, require /access approval, or Allow automatically.</div>
+            </div>
+            <div class="set-card-meta" id="set-rules-count">0 rules</div>
+          </div>
+          <div id="set-rules-list"><div class="spa-empty">loading...</div></div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-card-hd">
+            <div>
+              <div class="set-card-title">Add custom rule</div>
+              <div class="set-card-sub">Match a command by regular expression or substring (case-insensitive) and assign its default policy.</div>
+            </div>
+          </div>
+          <form class="set-add-form" id="set-add-form" autocomplete="off">
+            <div class="set-grid">
+              <div class="set-field">
+                <label for="set-in-label">Label</label>
+                <input id="set-in-label" type="text" placeholder="e.g. Docker prune" maxlength="64" required />
+              </div>
+              <div class="set-field">
+                <label for="set-in-pattern">Pattern (regex or text)</label>
+                <input id="set-in-pattern" type="text" placeholder="e.g. docker\s+system\s+prune" maxlength="200" required />
+              </div>
+            </div>
+            <div class="set-grid">
+              <div class="set-field">
+                <label for="set-in-desc">Description (optional)</label>
+                <input id="set-in-desc" type="text" placeholder="Short note about what this rule guards" maxlength="160" />
+              </div>
+              <div class="set-field">
+                <label for="set-in-mode">Default policy</label>
+                <select id="set-in-mode">
+                  <option value="approve">Approve (/access)</option>
+                  <option value="block">Block</option>
+                  <option value="allow">Allow</option>
+                </select>
+              </div>
+            </div>
+            <div class="set-form-foot">
+              <div class="set-msg" id="set-form-msg"></div>
+              <button type="submit" class="set-btn" id="set-add-btn">Add rule</button>
+            </div>
+          </form>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -2529,7 +2659,8 @@
     const PANES = {
       shell: document.getElementById("spa-shell-pane"),
       access: document.getElementById("spa-access-pane"),
-      history: document.getElementById("spa-history-pane")
+      history: document.getElementById("spa-history-pane"),
+      settings: document.getElementById("spa-settings-pane")
     };
     const navLinks = Array.from(document.querySelectorAll("#spa-nav a[data-spa]"));
     const navPcount = document.getElementById("nav-pcount");
@@ -2824,6 +2955,7 @@
       if (push && location.pathname !== "/" + tab) history.pushState(null, "", "/" + tab);
       if (tab === "access") accLoad();
       else if (tab === "history") { if (!hInit) hPoll(); else hRender(); }
+      else if (tab === "settings") { if (typeof window.cmcLoadSettings === "function") window.cmcLoadSettings(); }
       else if (tab === "shell") requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
     };
     navLinks.forEach(a => a.addEventListener("click", (ev) => {
@@ -2922,15 +3054,21 @@
     }
     function renderBtn() {
       const left = expiresMs - Date.now();
+      const sBadge = document.getElementById("set-dm-badge");
+      const sBtn = document.getElementById("set-dm-btn");
       if (left > 0) {
         btn.classList.add("active");
         btn.textContent = `DANGER ${fmtLeft(left)} · lock`;
-        btn.title = "Bosilsa darhol qulflanadi";
+        btn.title = "Click to lock immediately";
+        if (sBadge) { sBadge.className = "set-badge dm-on"; sBadge.textContent = `ACTIVE ${fmtLeft(left)}`; }
+        if (sBtn) { sBtn.className = "set-btn danger"; sBtn.textContent = "Lock Danger Mode"; }
       } else {
         expiresMs = 0;
         btn.classList.remove("active");
         btn.textContent = "danger:off";
         btn.title = "Enable Danger Mode (password required)";
+        if (sBadge) { sBadge.className = "set-badge"; sBadge.textContent = "LOCKED"; }
+        if (sBtn) { sBtn.className = "set-btn"; sBtn.textContent = "Enable Danger Mode"; }
       }
     }
     async function pollDm() {
@@ -2991,6 +3129,7 @@
     enableBtn.addEventListener("click", doEnable);
     passEl.addEventListener("keydown", (e) => { if (e.key === "Enter") doEnable(); });
     window.cmcOnDangerModeEvent = applyState;
+    window.cmcTriggerDangerMode = () => btn.click();
     setInterval(renderBtn, 500);
     setInterval(() => { if (!document.hidden) pollDm(); }, 5000);
     pollDm();
@@ -3070,6 +3209,7 @@
     body.pc-offline #view-shell,
     body.pc-offline #spa-access-pane,
     body.pc-offline #spa-history-pane,
+    body.pc-offline #spa-settings-pane,
     body.pc-offline #spa-header {
       pointer-events: none !important;
       user-select: none !important;
@@ -3214,6 +3354,7 @@
         if (e.key === "1") { e.preventDefault(); window.cmcGo?.("shell", true); }
         else if (e.key === "2") { e.preventDefault(); window.cmcGo?.("access", true); }
         else if (e.key === "3") { e.preventDefault(); window.cmcGo?.("history", true); }
+        else if (e.key === "4") { e.preventDefault(); window.cmcGo?.("settings", true); }
         else if (e.key.toLowerCase() === "t") { e.preventDefault(); document.getElementById("btn-new-session")?.click(); }
         else if (e.key.toLowerCase() === "w") {
           e.preventDefault();
@@ -3230,6 +3371,179 @@
         }
       }
     });
+  })();
+  </script>
+  <script>
+  (function () {
+    const listEl = document.getElementById("set-rules-list");
+    const countEl = document.getElementById("set-rules-count");
+    const statusEl = document.getElementById("set-status-txt");
+    const refreshBtn = document.getElementById("set-refresh-btn");
+    const dmBtn = document.getElementById("set-dm-btn");
+    const form = document.getElementById("set-add-form");
+    const inLabel = document.getElementById("set-in-label");
+    const inPattern = document.getElementById("set-in-pattern");
+    const inDesc = document.getElementById("set-in-desc");
+    const inMode = document.getElementById("set-in-mode");
+    const msgEl = document.getElementById("set-form-msg");
+    const addBtn = document.getElementById("set-add-btn");
+    if (!listEl) return;
+
+    let rules = [];
+    const MODE_LABEL = { block: "Block", approve: "Approve", allow: "Allow" };
+    function tok() { try { return localStorage.getItem("cmc_token") || localStorage.getItem("token") || ""; } catch { return ""; } }
+    function esc(v) { return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+    function setMsg(txt, cls) {
+      msgEl.className = "set-msg" + (cls ? " " + cls : "");
+      msgEl.textContent = txt || "";
+    }
+    function setStatus(txt) {
+      if (statusEl) statusEl.textContent = txt || "";
+    }
+
+    function render() {
+      countEl.textContent = rules.length + (rules.length === 1 ? " rule" : " rules");
+      if (!rules.length) {
+        listEl.innerHTML = `<div class="spa-empty">No guard rules configured.</div>`;
+        return;
+      }
+      listEl.innerHTML = rules.map((r) => {
+        const mode = (r.mode === "block" || r.mode === "allow") ? r.mode : "approve";
+        const isCustom = !!r.custom || String(r.id || "").startsWith("custom_");
+        return `<div class="set-rule" data-id="${esc(r.id)}">
+          <div class="set-rule-info">
+            <div class="set-rule-top">
+              <span class="set-rule-label">${esc(r.label || r.id)}</span>
+              <span class="set-badge mode-${mode}">${MODE_LABEL[mode]}</span>
+              ${isCustom ? `<span class="set-badge custom">custom</span>` : ""}
+            </div>
+            ${r.description ? `<div class="set-rule-desc">${esc(r.description)}</div>` : ""}
+            ${r.pattern ? `<code class="set-rule-pat" title="${esc(r.pattern)}">${esc(r.pattern)}</code>` : ""}
+          </div>
+          <div class="set-rule-ctrl">
+            <div class="set-seg" role="group" aria-label="Policy for ${esc(r.label || r.id)}">
+              <button type="button" data-mode="block" class="m-block${mode === "block" ? " active" : ""}">Block</button>
+              <button type="button" data-mode="approve" class="m-approve${mode === "approve" ? " active" : ""}">Approve</button>
+              <button type="button" data-mode="allow" class="m-allow${mode === "allow" ? " active" : ""}">Allow</button>
+            </div>
+            ${isCustom ? `<button type="button" class="set-del" data-del="${esc(r.id)}" title="Delete custom rule">×</button>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    async function loadRules() {
+      const t = tok(); if (!t) return;
+      setStatus("syncing...");
+      try {
+        const res = await fetch("/api/guard-rules", {
+          headers: { Authorization: "Bearer " + t },
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        rules = Array.isArray(data.rules) ? data.rules : [];
+        render();
+        setStatus("synced");
+      } catch (e) {
+        setStatus("offline");
+        if (!rules.length) {
+          listEl.innerHTML = `<div class="spa-empty">Failed to load rules: ${esc(e.message || "error")}</div>`;
+        }
+      }
+    }
+
+    listEl.addEventListener("click", async (ev) => {
+      const segBtn = ev.target.closest(".set-seg button[data-mode]");
+      if (segBtn) {
+        const row = segBtn.closest(".set-rule");
+        const id = row?.dataset?.id;
+        const mode = segBtn.dataset.mode;
+        if (!id || !mode) return;
+        const prev = rules.find((x) => x.id === id);
+        if (!prev || prev.mode === mode) return;
+        const oldMode = prev.mode;
+        prev.mode = mode;
+        render();
+        setStatus("saving...");
+        try {
+          const res = await fetch("/api/guard-rules", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok() },
+            body: JSON.stringify({ id, mode }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+          if (Array.isArray(data.rules)) rules = data.rules;
+          render();
+          setStatus("saved");
+        } catch (e) {
+          prev.mode = oldMode;
+          render();
+          setStatus("error");
+          setMsg(e.message || "Failed to save rule.", "err");
+        }
+        return;
+      }
+      const delBtn = ev.target.closest(".set-del[data-del]");
+      if (delBtn) {
+        const id = delBtn.dataset.del;
+        if (!id) return;
+        delBtn.disabled = true;
+        setStatus("deleting...");
+        try {
+          const res = await fetch("/api/guard-rules/" + encodeURIComponent(id), {
+            method: "DELETE",
+            headers: { Authorization: "Bearer " + tok() },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+          rules = Array.isArray(data.rules) ? data.rules : rules.filter((x) => x.id !== id);
+          render();
+          setStatus("deleted");
+          setMsg("Custom rule removed.", "ok");
+        } catch (e) {
+          delBtn.disabled = false;
+          setStatus("error");
+          setMsg(e.message || "Failed to delete rule.", "err");
+        }
+      }
+    });
+
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const label = inLabel.value.trim();
+      const pattern = inPattern.value.trim();
+      const description = inDesc.value.trim();
+      const mode = inMode.value;
+      if (!label || !pattern) { setMsg("Label and pattern are required.", "err"); return; }
+      addBtn.disabled = true;
+      setMsg("Adding rule...", "");
+      try {
+        const res = await fetch("/api/guard-rules", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok() },
+          body: JSON.stringify({ label, pattern, description, mode }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        if (Array.isArray(data.rules)) rules = data.rules;
+        render();
+        form.reset();
+        setStatus("saved");
+        setMsg("Custom rule added.", "ok");
+      } catch (e) {
+        setMsg(e.message || "Failed to add rule.", "err");
+      } finally {
+        addBtn.disabled = false;
+      }
+    });
+
+    dmBtn?.addEventListener("click", () => {
+      if (typeof window.cmcTriggerDangerMode === "function") window.cmcTriggerDangerMode();
+    });
+    refreshBtn?.addEventListener("click", loadRules);
+    window.cmcLoadSettings = loadRules;
   })();
   </script>
 </body>
